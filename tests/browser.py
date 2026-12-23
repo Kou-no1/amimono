@@ -1,5 +1,5 @@
 """Run with Python Playwright and Chromium. Uses only disposable contexts."""
-import http.server, json, os, threading, tempfile
+import http.server, json, os, re, threading, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -66,11 +66,53 @@ def run(browser, width):
     context.close()
     print('PASS',width)
 
+def check_exports(browser):
+    context = browser.new_context(accept_downloads=True)
+    page = context.new_page()
+    page.set_default_timeout(5000)
+    page.on('dialog', lambda d: d.accept())
+    page.goto(url)
+    page.locator('.grid button').first.click()
+    page.locator('[data-act=plus]').click()
+    page.wait_for_function("document.querySelector('output').textContent.includes('1')")
+    def stored():
+        return page.evaluate('(key)=>localStorage.getItem(key)', KEY)
+    original = stored()
+    candidate = json.loads(original)
+    candidate['profiles'][0]['counts']['0'] = 99
+    page.evaluate("()=>{Storage.prototype.setItem=()=>{throw Error('quota')}}")
+    page.set_input_files('#backup', {
+        'name':'restore.json', 'mimeType':'application/json',
+        'buffer':json.dumps({'app':KEY,'data':candidate}).encode()
+    })
+    page.locator('[data-act=retry]').wait_for()
+    def export_at(selector):
+        with page.expect_download() as event:
+            page.locator(selector+' [data-act=export]').click()
+        return event.value
+    page.locator('footer summary').click()
+    for selector in ['#warn','footer']:
+        assert page.locator(selector+' [data-act=export]').inner_text() == '今の記録を保存する'
+        download = export_at(selector)
+        assert json.loads(download.path().read_bytes()) == {'app':KEY,'data':json.loads(original)}
+        assert stored() == original
+    page.reload()
+    for broken in ['  {"壊れた":\r\n  ', '']:
+        page.evaluate('([key,value])=>localStorage.setItem(key,value)', [KEY,broken])
+        page.reload()
+        download = export_at('#warn')
+        assert re.fullmatch(r'amimono-raw-\d{4}-\d{2}-\d{2}\.txt',download.suggested_filename)
+        assert download.path().read_bytes() == broken.encode()
+        assert stored() == broken
+    context.close()
+    print('PASS pending restore and raw exports')
+
 with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_playwright() as pw:
     url = f'http://127.0.0.1:{server.server_port}/'
     threading.Thread(target=server.serve_forever,daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'))
     for width in [390,768]:
         run(browser,width)
+    check_exports(browser)
     browser.close()
     server.shutdown()

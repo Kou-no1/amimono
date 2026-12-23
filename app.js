@@ -108,6 +108,7 @@ function render(){
  showStatus()
 }
 function go(path){const parts=path.split('/');page=parts[0];i=Number(parts[1]||0);n=Number(parts[2]||0);render();window.scrollTo(0,0);main.focus({preventScroll:true})}
+const hasRaw=()=>!engine.data&&typeof engine.raw==='string'
 function showStatus(note=''){
  warn.textContent=note||engine.reason
  const action=(act,label)=>{
@@ -119,8 +120,11 @@ function showStatus(note=''){
  }
  if(engine.pending){
   if(engine.state!=='conflict')action('retry','もう一度保存')
-  action('export','未保存分を含めて保存用ファイルを作る')
  }
+ const exportLabel=engine.pending?.restore?'今の記録を保存する':
+  hasRaw()?'元の保存値をそのまま保存する':'記録を保存する'
+ document.querySelector('footer [data-act="export"]').textContent=exportLabel
+ if(engine.pending||hasRaw())action('export',engine.pending&&!engine.pending.restore?'未保存分を含めて保存用ファイルを作る':exportLabel)
  if(!engine.writable)action('reload','最新の記録を読み直す')
  if(engine.state==='safe'&&engine.readable&&!engine.pending)action('import','ファイルから復元')
  document.querySelectorAll('[data-act="import"],main [data-act],main [data-remove]').forEach(el=>{
@@ -138,11 +142,12 @@ async function update(fn){
  return res.ok
 }
 function download(){
- const data=engine.pending?.next||engine.data
- if(!data)return problem('保存できる記録がありません。')
+ const raw=hasRaw()
+ const data=engine.pending?.restore?engine.data:(engine.pending?.next||engine.data)
+ if(!raw&&!data)return problem('保存できる記録がありません。')
  const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([backupText(data)],{type:'application/json'}))
- link.download='amimono-'+today()+'.json'
+ link.href=URL.createObjectURL(new Blob([raw?engine.raw:backupText(data)],{type:raw?'text/plain;charset=utf-8':'application/json'}))
+ link.download=raw?'amimono-raw-'+today()+'.txt':'amimono-'+today()+'.json'
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }

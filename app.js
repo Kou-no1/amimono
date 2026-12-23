@@ -1,4 +1,4 @@
-import {KEY as engineKey,backupText,readBackup,StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
+import {parse,readableBackups,KEY as engineKey,backupText,readBackup,StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
 const icons={
 home:'<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/>',
 rank:'<circle cx="12" cy="9" r="7"/><path d="m8 15-2 7 6-3 6 3-2-7M9 9l2 2 4-4"/>',
@@ -125,10 +125,13 @@ function showStatus(note=''){
   hasRaw()?'元の保存値をそのまま保存する':'記録を保存する'
  document.querySelector('footer [data-act="export"]').textContent=exportLabel
  if(engine.pending||hasRaw())action('export',engine.pending&&!engine.pending.restore?'未保存分を含めて保存用ファイルを作る':exportLabel)
- if(!engine.writable)action('reload','最新の記録を読み直す')
- if(engine.state==='safe'&&engine.readable&&!engine.pending)action('import','ファイルから復元')
- document.querySelectorAll('[data-act="import"],main [data-act],main [data-remove]').forEach(el=>{
-  if(el.dataset.act==='import')el.disabled=!engine.readable||!!engine.pending||engine.state==='conflict'
+ if(!engine.writable&&!engine.newerVersion)action('reload','最新の記録を読み直す')
+ if(!engine.newerVersion&&engine.state==='safe'&&engine.readable&&!engine.pending)action('import','ファイルから復元')
+ document.querySelectorAll('[data-act="rollback"],[data-act="import"],main [data-act],main [data-remove]').forEach(el=>{
+  if(['import','rollback'].includes(el.dataset.act)){
+   el.hidden=engine.newerVersion
+   el.disabled=el.hidden||!engine.readable||!!engine.pending||engine.state==='conflict'
+  }
   else if(el.dataset.act!=='print')el.disabled=!engine.writable
  })
 }
@@ -142,29 +145,62 @@ async function update(fn){
  return res.ok
 }
 function download(){
- const raw=hasRaw()
- const data=engine.pending?.restore?engine.data:(engine.pending?.next||engine.data)
- if(!raw&&!data)return problem('保存できる記録がありません。')
+ let raw=hasRaw()?engine.raw:null
+ let data=engine.pending?.next||engine.data
+ if(engine.pending?.restore){
+  try{raw=engine.storage().getItem(engineKey)}
+  catch{return problem('今の記録を読み取れません。')}
+  data=null
+  if(raw!==null){
+   try{data=parse(raw);raw=null}catch{/* preserve the exact stored text */}
+  }
+ }
+ if(raw===null&&!data)return problem('保存できる記録がありません。')
  const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([raw?engine.raw:backupText(data)],{type:raw?'text/plain;charset=utf-8':'application/json'}))
- link.download=raw?'amimono-raw-'+today()+'.txt':'amimono-'+today()+'.json'
+ link.href=URL.createObjectURL(new Blob([raw??backupText(data)],{type:raw!==null?'text/plain;charset=utf-8':'application/json'}))
+ link.download=raw!==null?'amimono-raw-'+today()+'.txt':'amimono-'+today()+'.json'
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+window.addEventListener('beforeunload',event=>{
+ if(!engine.pending)return
+ event.preventDefault()
+ event.returnValue=true
+})
+async function restore(data,title){
+ let count=0,last=''
+ for(const person of data.profiles){
+  count+=person.records.length
+  for(const record of person.records)if(record.date>last)last=record.date
+ }
+ if(!confirm(title+'\n記録 '+count+'件　最後の日付 '+(last||'なし')+'\n今の記録も端末に退避します。続けますか？'))return
+ const result=await engine.commit(()=>data,{restore:true})
+ if(result.ok){go('home');showStatus('記録を復元しました。')}
+ else problem(result.message)
+}
+async function rollback(){
+ try{
+  const entries=readableBackups(engine.storage()).slice(0,3)
+  if(!entries.length)return problem('読める退避記録がありません。')
+  const choice=entries.length===1?'1':prompt('復元前にもどす（新しい順）\n'+entries.map(({raw},i)=>{
+   const data=parse(raw)
+   return (i+1)+'　'+data.profiles.reduce((n,p)=>n+p.records.length,0)+'件'
+  }).join('\n')+'\n番号を選んでください。','1')
+  if(choice===null)return
+  if(!/^[1-3]$/.test(choice)||!entries[choice-1])return problem('一覧の番号を選んでください。')
+  await restore(parse(entries[choice-1].raw),'復元前の記録にもどします。')
+ }catch{problem('退避記録を読み取れません。')}
 }
 const picker=document.querySelector('#backup')
 picker.addEventListener('change',async()=>{
  const file=picker.files[0]
  picker.value=''
- if(!file||busy)return
+ if(!file||busy||engine.newerVersion)return
  busy=true
  try{
-  if(file.size>30*1024*1024)throw Error()
-  const data=readBackup(await file.text())
-  if(!confirm('この端末の記録をファイルの内容に入れ替えます。今の記録は端末に退避します。続けますか？'))return
-  const result=await engine.commit(()=>data,{restore:true})
-  if(result.ok){go('home');showStatus('記録を復元しました。')}
-  else problem(result.message)
- }catch{problem('読み込めません。あみもののたねで保存したファイルを確認してね。')}
+  if(file.size>30*1024*1024)return problem('ファイルが大きすぎます。')
+  await restore(readBackup(await file.text()),'ファイルの内容に入れ替えます。')
+ }catch(error){problem(error.message||'壊れたファイルです。')}
  finally{busy=false}
 })
 window.addEventListener('storage',event=>{
@@ -180,6 +216,7 @@ document.addEventListener('click',async e=>{
  busy=true
  try{
  if(act==='export')return download()
+ if(act==='rollback')return await rollback()
  if(act==='import')return picker.click()
  if(act==='reload'){
   if(engine.pending&&!confirm('保存できていない変更を捨てて、読み直しますか？'))return

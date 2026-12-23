@@ -98,3 +98,58 @@ test('lost acknowledgement does not duplicate the record',async()=>{
   assert.equal((await e.retry()).ok,true)
   assert.equal(profile(e.data).records.length,1)
 })
+
+import {readableBackups, today} from '../core.js'
+test('only confirmed restore prunes readable generations and legacy is oldest',async()=>{
+ const original=JSON.stringify(fresh())
+ const {store,map,engine:e}=fixture(original)
+ Object.defineProperty(store,'length',{get:()=>map.size})
+ store.key=i=>[...map.keys()][i]
+ store.removeItem=k=>map.delete(k)
+ const old=JSON.stringify(fresh())
+ map.set(BACKUP,old)
+ map.set(BACKUP+'-12-a',JSON.stringify(fresh()))
+ map.set(BACKUP+'-9-b',JSON.stringify(fresh()))
+ map.set(BACKUP+'-7-broken','{')
+ map.set(BACKUP+'-10-new','{"version":2}')
+ assert.equal(readableBackups(store).at(-1).raw,old)
+ const write=store.setItem
+ store.setItem=(k,v)=>{if(k===KEY)throw Error('quota');write(k,v)}
+ assert.equal((await e.commit(()=>fresh(),{restore:true})).ok,false)
+ assert.equal(map.get(KEY),original)
+ assert.equal(readableBackups(store).length,4)
+ assert.equal(map.get(BACKUP),old)
+ store.setItem=write
+ assert.equal((await e.retry()).ok,true)
+ assert.deepEqual(readableBackups(store).map(x=>x.raw),[original,map.get(BACKUP+'-12-a'),map.get(BACKUP+'-9-b')])
+ assert.equal(map.has(BACKUP),false)
+ const prior=map.get(KEY)
+ assert.equal((await e.commit(()=>JSON.parse(original),{restore:true})).ok,true)
+ assert.equal(readableBackups(store)[0].raw,prior)
+ assert.equal(readableBackups(store).length,3)
+ assert.equal(map.get(BACKUP+'-7-broken'),'{')
+ assert.equal(map.get(BACKUP+'-10-new'),'{"version":2}')
+})
+test('future calendar dates survive load, export, restore and ordinary saves',async()=>{
+ const future=record(fresh(),0,1,'count',{date:'2400-02-29'})
+ const {engine:e}=fixture(JSON.stringify(future))
+ assert.equal(e.state,'ready')
+ const imported=readBackup(backupText(e.data))
+ assert.equal((await e.commit(()=>imported,{restore:true})).ok,true)
+ assert.equal((await e.commit(s=>record(s,1,1,'count',{date:today()}))).ok,true)
+ assert.equal(profile(e.data).records[0].date,'2400-02-29')
+ for(const bad of ['2401-02-29','2400-2-29','2400-13-01']){
+  profile(future).records[0].date=bad
+  assert.throws(()=>backupText(future))
+ }
+})
+test('classify invalid imports and prevent overwriting newer storage',async()=>{
+ assert.throws(()=>readBackup('{'),/壊れたファイル/)
+ assert.throws(()=>readBackup('{"app":"other"}'),/別のアプリ/)
+ assert.throws(()=>readBackup(JSON.stringify({app:KEY,data:{version:2}})),/新しい版/)
+ const raw='{"version":2}'
+ const {engine:e,map}=fixture(raw)
+ assert.equal((await e.commit(()=>fresh(),{restore:true})).ok,false)
+ assert.equal(map.get(KEY),raw)
+ assert.equal(map.has(BACKUP),false)
+})

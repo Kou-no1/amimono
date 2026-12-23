@@ -35,7 +35,10 @@ export function validate(raw,max=today()){
  if(!Array.isArray(raw.profiles)||raw.profiles.length<1||raw.profiles.length>30)throw Error('プロフィールの数が正しくありません。');
  const pids=new Set(),rids=new Set();let count=0;
  for(const p of raw.profiles){if(!object(p)||!strID(p.id)||pids.has(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.length>24||!['a','b','c'].includes(p.theme)||typeof p.unlocked!=='boolean'||!Array.isArray(p.records)||p.records.length>100000)throw Error('プロフィールの形式またはIDが正しくありません。');pids.add(p.id);count+=p.records.length;if(count>100000)throw Error('記録が多すぎます。');
- for(const r of p.records){if(!object(r)||!strID(r.id)||rids.has(r.id)||!dateOK(r.date,max)||!integer(r.skill,0,SK.length-1)||!TYPES.includes(r.type)||!integer(r.value,0,100000)||!integer(r.at,0,Number.MAX_SAFE_INTEGER)||!integer(r.target,0,100000)||(r.type==='timed'?!DUR.includes(r.seconds):r.seconds!==0))throw Error('日付・回数・記録種別・IDのいずれかが正しくありません。');rids.add(r.id)}
+ if(p.counts!==undefined&&(!object(p.counts)||Object.entries(p.counts).some(([key,n])=>!['0','1','2','3'].includes(key)||!integer(n,0,9999))))throw Error('目数が正しくありません。')
+ for(const r of p.records){
+ if(r?.project!==undefined&&(r.skill!==5||!integer(r.project,0,2)))throw Error('作品番号が正しくありません。')
+ if(!object(r)||!strID(r.id)||rids.has(r.id)||!dateOK(r.date,max)||!integer(r.skill,0,SK.length-1)||!TYPES.includes(r.type)||!integer(r.value,0,100000)||!integer(r.at,0,Number.MAX_SAFE_INTEGER)||!integer(r.target,0,100000)||(r.type==='timed'?!DUR.includes(r.seconds):r.seconds!==0))throw Error('日付・回数・記録種別・IDのいずれかが正しくありません。');rids.add(r.id)}
  if(p.earnedMedals!==undefined&&(!Array.isArray(p.earnedMedals)||p.earnedMedals.some(n=>![10,30,50,100].includes(n))||new Set(p.earnedMedals).size!==p.earnedMedals.length))throw Error('記念メダルの形式が正しくありません。');
  if(p.theme!=='a'&&!p.unlocked&&days(p).length<10)throw Error('デザインの状態が正しくありません。');}
  if(!strID(raw.active)||!pids.has(raw.active))throw Error('使用中のプロフィールがありません。');
@@ -58,3 +61,13 @@ export class StorageEngine{
  discard(){if(this.busy)return false;if(this.pending?.attempted){this.state='conflict';this.reason='書込みの結果を確認するため、最新の記録を読み直してください。'}this.pending=null;return true}
 }
 
+
+// Only the transfer file has an envelope. Browser storage stays at version 1.
+export function backupText(data){
+ return JSON.stringify({app:KEY,data:validate(data)})
+}
+export function readBackup(text){
+ const file=JSON.parse(text)
+ if(file?.app!==KEY)throw Error('あみもののたねのファイルを選んでね。')
+ return validate(file.data)
+}

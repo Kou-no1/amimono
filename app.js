@@ -1,4 +1,4 @@
-import {StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
+import {KEY as engineKey,backupText,readBackup,StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
 const icons={
 home:'<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/>',
 rank:'<circle cx="12" cy="9" r="7"/><path d="m8 15-2 7 6-3 6 3-2-7M9 9l2 2 4-4"/>',
@@ -105,14 +105,68 @@ function render(){
  video:()=>'<h1>お手本動画</h1><p>'+external+'</p>'+[5,0,1,2,3,4].map(video).join('')+'<p class="muted">クロバーの道具・持ち方・作り目は、シュシュの動画の一部だよ。見たいところだけまねしてね。</p>'+btn('練習してみる',next()),
  success:()=>`<div class="box center">${photo(-1,'reward')}<h1>${message}</h1><p>練習スタンプ　${days(p()).length}日目</p><div class="actions">${btn(level()===5?'作品をえらぶ':'次の課題へ',next())}${btn('カードを見る','rank','outline')}</div>${level()?btn(RANK[level()-1]+'の認定証を見る','grade/'+(level()-1),'ghost'):''}</div>`}
  main.innerHTML=page==='home'?home():'<div class="narrow">'+views[page]()+'</div>'
- if(!engine.writable)warn.textContent=engine.reason||'保存できません。'
+ showStatus()
 }
 function go(path){const parts=path.split('/');page=parts[0];i=Number(parts[1]||0);n=Number(parts[2]||0);render();window.scrollTo(0,0);main.focus({preventScroll:true})}
+function showStatus(note=''){
+ warn.textContent=note||engine.reason
+ const action=(act,label)=>{
+  const button=document.createElement('button')
+  button.className='outline'
+  button.dataset.act=act
+  button.textContent=label
+  warn.append(button)
+ }
+ if(engine.pending){
+  if(engine.state!=='conflict')action('retry','もう一度保存')
+  action('export','未保存分を含めて保存用ファイルを作る')
+ }
+ if(!engine.writable)action('reload','最新の記録を読み直す')
+ if(engine.state==='safe'&&engine.readable&&!engine.pending)action('import','ファイルから復元')
+ document.querySelectorAll('[data-act="import"],main [data-act],main [data-remove]').forEach(el=>{
+  if(el.dataset.act==='import')el.disabled=!engine.readable||!!engine.pending||engine.state==='conflict'
+  else if(el.dataset.act!=='print')el.disabled=!engine.writable
+ })
+}
+function problem(message){
+ showStatus(message)
+ warn.scrollIntoView({block:'center'})
+}
 async function update(fn){
- let res=await engine.commit(s=>{fn(profile(s),s);return s})
- if(!res.ok){warn.textContent=res.message+'　保存されていません。';if(engine.pending)warn.insertAdjacentHTML('beforeend','<button class="outline" data-act="retry">もう一度保存</button>')}
+ const res=await engine.commit(s=>{fn(profile(s),s);return s})
+ if(!res.ok)problem(res.message)
  return res.ok
 }
+function download(){
+ const data=engine.pending?.next||engine.data
+ if(!data)return problem('保存できる記録がありません。')
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([backupText(data)],{type:'application/json'}))
+ link.download='amimono-'+today()+'.json'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+const picker=document.querySelector('#backup')
+picker.addEventListener('change',async()=>{
+ const file=picker.files[0]
+ picker.value=''
+ if(!file||busy)return
+ busy=true
+ try{
+  if(file.size>30*1024*1024)throw Error()
+  const data=readBackup(await file.text())
+  if(!confirm('この端末の記録をファイルの内容に入れ替えます。今の記録は端末に退避します。続けますか？'))return
+  const result=await engine.commit(()=>data,{restore:true})
+  if(result.ok){go('home');showStatus('記録を復元しました。')}
+  else problem(result.message)
+ }catch{problem('読み込めません。あみもののたねで保存したファイルを確認してね。')}
+ finally{busy=false}
+})
+window.addEventListener('storage',event=>{
+ if(event.storageArea===localStorage&&(event.key===null||event.key===engineKey)){
+  if(engine.external(event.newValue))showStatus()
+ }
+})
 document.addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el||busy)return
  const {go:path,act,remove}=el.dataset
@@ -120,7 +174,21 @@ document.addEventListener('click',async e=>{
  if(act==='print')return window.print()
  busy=true
  try{
- if(act==='retry'){if((await engine.retry()).ok){warn.textContent='';render()}else warn.textContent=engine.reason+' ページを読み直してね。';return}
+ if(act==='export')return download()
+ if(act==='import')return picker.click()
+ if(act==='reload'){
+  if(engine.pending&&!confirm('保存できていない変更を捨てて、読み直しますか？'))return
+  engine.discard()
+  engine.load()
+  go('home')
+  return
+ }
+ if(act==='retry'){
+  const result=await engine.retry()
+  if(result.ok){render();showStatus('保存できたよ。')}
+  else problem(result.message)
+  return
+ }
  if(remove!=null){
   const r=ordered(p()).reverse()[+remove]
   if(confirm('この記録を取り消す？ 級と練習日も計算しなおすよ。')&&await update(q=>q.records=q.records.filter(x=>x.id!==r.id)))render()

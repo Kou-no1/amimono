@@ -1,4 +1,4 @@
-import {parse,readableBackups,KEY as engineKey,backupText,readBackup,StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
+import {parse,distinctBackups,KEY as engineKey,backupText,readBackup,StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
 const icons={
 home:'<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/>',
 rank:'<circle cx="12" cy="9" r="7"/><path d="m8 15-2 7 6-3 6 3-2-7M9 9l2 2 4-4"/>',
@@ -167,26 +167,31 @@ window.addEventListener('beforeunload',event=>{
  event.preventDefault()
  event.returnValue=true
 })
-async function restore(data,title){
+function recordSummary(data){
  let count=0,last=''
  for(const person of data.profiles){
   count+=person.records.length
   for(const record of person.records)if(record.date>last)last=record.date
  }
- if(!confirm(title+'\n記録 '+count+'件　最後の日付 '+(last||'なし')+'\n今の記録も端末に退避します。続けますか？'))return
+ return count+'件　最後の日付 '+(last||'なし')
+}
+async function restore(data,title){
+ if(!confirm(title+'\n記録 '+recordSummary(data)+'\n今の記録も端末に退避します。続けますか？'))return
  const result=await engine.commit(()=>data,{restore:true})
  if(result.ok){go('home');showStatus('記録を復元しました。')}
  else problem(result.message)
 }
 async function rollback(){
  try{
-  const entries=readableBackups(engine.storage()).slice(0,3)
+  const storage=engine.storage()
+  const entries=distinctBackups(storage,storage.getItem(engineKey)).slice(0,3)
   if(!entries.length)return problem('読める退避記録がありません。')
-  const choice=entries.length===1?'1':prompt('復元前にもどす（新しい順）\n'+entries.map(({raw},i)=>{
+  let choice=entries.length===1?'1':prompt('復元前にもどす（新しい順）\n'+entries.map(({raw},i)=>{
    const data=parse(raw)
-   return (i+1)+'　'+data.profiles.reduce((n,p)=>n+p.records.length,0)+'件'
+   return (i+1)+'　'+recordSummary(data)
   }).join('\n')+'\n番号を選んでください。','1')
   if(choice===null)return
+  choice=choice.normalize('NFKC').trim()
   if(!/^[1-3]$/.test(choice)||!entries[choice-1])return problem('一覧の番号を選んでください。')
   await restore(parse(entries[choice-1].raw),'復元前の記録にもどします。')
  }catch{problem('退避記録を読み取れません。')}

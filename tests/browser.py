@@ -189,9 +189,55 @@ def recovery(browser):
     page.reload()
     alert('新しい版')
     assert page.locator('[data-act=import]:enabled,[data-act=rollback]:enabled').count()==0
+    if not page.locator('footer details').evaluate('(el)=>el.open'):
+        page.locator('footer summary').click()
+    assert page.locator('[data-act=import]:visible,[data-act=rollback]:visible').count()==0
+    assert page.locator('footer [data-act=import]').evaluate("(el)=>getComputedStyle(el).display==='none'")
+    assert page.locator('footer [data-act=rollback]').evaluate("(el)=>getComputedStyle(el).display==='none'")
     assert download()==newer.encode() and stored()==newer
     context.close()
     print('PASS locks, unload, rollback, dates, import errors, conflict and newer version')
+
+def rollback_choices(browser):
+    context = browser.new_context()
+    page = context.new_page()
+    page.set_default_timeout(10000)
+    prompts, confirms = [], []
+    def dialog_handler(dialog):
+        if dialog.type == 'prompt':
+            prompts.append(dialog.message)
+            dialog.accept('２')
+        else:
+            confirms.append(dialog.message)
+            dialog.accept()
+    page.on('dialog',dialog_handler)
+    page.goto(url)
+    page.evaluate("""async()=>{
+      const m=await import('./core.js')
+      const make=(n,date)=>{
+        const s=m.fresh()
+        for(let i=0;i<n;i++)m.addRecord(s,s.active,m.makeRecord({skill:0,value:1,type:'count',date}))
+        return JSON.stringify(s)
+      }
+      const current=make(1,'2026-01-01'), first=make(2,'2026-02-02'), second=make(50,'2026-03-03')
+      localStorage.setItem(m.KEY,current)
+      localStorage.setItem(m.BACKUP+'-5-current',current)
+      localStorage.setItem(m.BACKUP+'-4-first',first)
+      localStorage.setItem(m.BACKUP+'-3-duplicate',JSON.stringify(JSON.parse(first),null,2))
+      localStorage.setItem(m.BACKUP+'-2-second',second)
+    }""")
+    page.reload()
+    page.locator('footer summary').click()
+    page.locator('[data-act=rollback]').click()
+    page.get_by_text('記録を復元しました。').wait_for()
+    assert len(prompts)==1
+    assert '1　2件　最後の日付 2026-02-02' in prompts[0]
+    assert '2　50件　最後の日付 2026-03-03' in prompts[0]
+    assert '2026-01-01' not in prompts[0] and prompts[0].count('件')==2
+    assert '50件' in confirms[-1] and '2026-03-03' in confirms[-1]
+    assert page.evaluate('(k)=>JSON.parse(localStorage.getItem(k)).profiles[0].records.length',KEY)==50
+    context.close()
+    print('PASS unique rollback list, dates and fullwidth choice')
 
 with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_playwright() as pw:
     url = f'http://127.0.0.1:{server.server_port}/'
@@ -201,5 +247,6 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_p
         run(browser,width)
     check_exports(browser)
     recovery(browser)
+    rollback_choices(browser)
     browser.close()
     server.shutdown()

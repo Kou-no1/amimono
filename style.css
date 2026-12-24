@@ -103,3 +103,6 @@ footer summary { cursor:pointer; padding:.75rem; }
 #warn button,footer button { margin:.35rem; white-space:normal; max-width:95%; }
 button:disabled { opacity:.55; cursor:default; }
 @media print { #warn,footer details { display:none!important; } }
+
+/* Author button display rules must not override the hidden attribute. */
+[hidden] { display:none!important; }

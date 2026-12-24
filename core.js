@@ -74,9 +74,37 @@ export function readableBackups(storage){
  }
  return entries
 }
+// Compare validated content, ignoring JSON whitespace and object key order.
+function contentKey(raw){
+ try{
+  const data=parse(raw)
+  const canonical=value=>Array.isArray(value)?value.map(canonical):
+   object(value)?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value
+  return JSON.stringify(canonical(data))
+ }catch{return null}
+}
+export function distinctBackups(storage,current=null){
+ const seen=new Set()
+ const currentKey=contentKey(current)
+ if(currentKey!==null)seen.add(currentKey)
+ return readableBackups(storage).filter(({raw})=>{
+  const key=contentKey(raw)
+  if(key===null||seen.has(key))return false
+  seen.add(key)
+  return true
+ })
+}
 function stageBackup(storage,p,actual,now){
  if(p.backupKey&&storage.getItem(p.backupKey)===actual)return
  const latest=backupKeys(storage)[0]
+ if(latest){
+  const raw=storage.getItem(latest.key)
+  const key=contentKey(actual)
+  if(raw===actual||key!==null&&key===contentKey(raw)){
+   p.backupKey=latest.key
+   return
+  }
+ }
  const time=Math.max(now(),(latest?.time??0)+1)
  const key=latest?BACKUP+'-'+time+'-'+id():BACKUP
  if(storage.getItem(key)!==null)throw Error('退避先が使用中です。')
@@ -85,7 +113,9 @@ function stageBackup(storage,p,actual,now){
  if(storage.getItem(key)!==actual)throw Error('復元前の記録を退避できませんでした。')
 }
 function prune(storage){
- for(const {key,raw} of readableBackups(storage).slice(3)){
+ const keep=new Set(distinctBackups(storage).slice(0,3).map(x=>x.key))
+ for(const {key,raw} of readableBackups(storage)){
+  if(keep.has(key))continue
   if(storage.getItem(key)===raw)storage.removeItem(key)
  }
 }

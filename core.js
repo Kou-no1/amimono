@@ -158,7 +158,8 @@ export class StorageEngine{
     }
     validate(p.next)
     if(JSON.stringify(p.next)!==p.serialized)throw Error('未保存データが変わりました。')
-    if(p.restore&&actual!==null)stageBackup(s,p,actual,this.now)
+    if(p.restore&&actual!==null&&contentKey(actual)!==contentKey(p.serialized))
+     stageBackup(s,p,actual,this.now)
     if(s.getItem(KEY)!==p.base){
      this.state='conflict'
      throw Error('保存直前に別タブの変更を検知しました。')

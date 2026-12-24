@@ -1,7 +1,7 @@
 name: Restore regression tests
 on:
   push:
-    branches: [fix/restore-history-and-recovery]
+    branches: [fix/restore-history-and-recovery, main]
   pull_request:
     paths:
       - 'app.js'
@@ -9,6 +9,7 @@ on:
       - 'index.html'
       - 'style.css'
       - 'tests/**'
+      - 'package.json'
       - '.github/workflows/restore-tests.yml'
 permissions:
   contents: read

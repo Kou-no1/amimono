@@ -175,7 +175,7 @@ test('four identical restores retain the original fifty records and reuse the ne
   assert.equal((await e.commit(()=>readBackup(file),{restore:true})).ok,true)
  }
  assert.equal(map.get(BACKUP),original)
- assert.equal(readableBackups(store).length,2)
+ assert.equal(readableBackups(store).length,1)
  assert.equal(distinctBackups(store,map.get(KEY)).length,1)
  assert.equal(profile(parse(distinctBackups(store,map.get(KEY))[0].raw)).records.length,50)
 })
@@ -220,4 +220,28 @@ test('prune retains three distinct contents including when duplicates differ in 
  assert.equal(map.get(BACKUP+'-6-new'),'{"version":2}')
  assert.equal(map.has(BACKUP+'-2-b'),false)
  assert.equal(map.has(BACKUP),false)
+})
+
+test('restoring identical four records preserves all three older generations',async()=>{
+ const make=n=>{
+  const s=fresh()
+  for(let i=0;i<n;i++)record(s,0)
+  return s
+ }
+ const current=make(4)
+ const original=JSON.stringify(current)
+ const {engine:e,store,map}=historyFixture(original)
+ map.set(BACKUP,JSON.stringify(make(10)))
+ map.set(BACKUP+'-1-old',JSON.stringify(make(20)))
+ map.set(BACKUP+'-2-new',JSON.stringify(make(30)))
+ const before=readableBackups(store)
+ const write=store.setItem
+ let backupWrites=0
+ store.setItem=(k,v)=>{if(k!==KEY)backupWrites++;write(k,v)}
+ const file=backupText(current)
+ assert.equal((await e.commit(()=>readBackup(file),{restore:true})).ok,true)
+ assert.equal(map.get(KEY),original)
+ assert.equal(backupWrites,0)
+ assert.deepEqual(readableBackups(store),before)
+ assert.deepEqual(readableBackups(store).map(x=>profile(parse(x.raw)).records.length),[30,20,10])
 })

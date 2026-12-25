@@ -29,11 +29,11 @@ const videos=[
 const lessons=[
  ['好きな色の毛糸をえらぼう。','毛糸のラベルに合うかぎ針を用意。','えんぴつを持つ手で、針を軽く持とう。','反対の人さし指に糸をかけよう。','力をぬいて、糸を少しずつ送ろう。'],
  ['糸のはしを15cmくらい残そう。','玉につながる糸を上にして輪を作ろう。','輪から玉につながる糸を引き出そう。','新しい輪にかぎ針を入れよう。','下のむすび目をそっとしめよう。','玉の糸を引き、輪を針に合わせよう。','針がするっと動くかたしかめよう。'],
- ['輪に針を入れよう。','むすび目を親指と中指でつまもう。','玉の糸を針のくぼみにかけよう。','針先を下にして、糸を輪から出そう。','1目あんだら＋を1回おそう。','つまむ場所を針の近くへずらそう。','同じ動きで、くさりをのばそう。','Vの形を数えよう。針の輪は数えないよ。','はじめのむすび目も数えないよ。'],
+ ['輪に針を入れよう。','むすび目を親指と中指でつまもう。','玉の糸を針のくぼみにかけよう。','針先を少し下にして、糸を輪から出そう。','1目あんだら＋を1回おそう。','つまむ場所を針の近くへずらそう。','同じ動きで、くさりをのばそう。','Vの形を数えよう。針の輪は数えないよ。','はじめのむすび目も数えないよ。'],
  ['くさりを引っぱらず、机に置こう。','Vがならんだほうを上にしよう。','針のすぐ下から、Vを指で数えよう。','針の輪とはじめのむすび目は数えないよ。','Vを10こ見つけられたかな？'],
  ['あみ終わる長さかたしかめよう。','おうちの人と糸を15cm残して切ろう。','最後の輪を針で大きくのばそう。','切った糸の先を輪から引きぬこう。','糸の先を軽く引いてとめよう。','そっと引いてもほどけないかな？']
 ]
-const hints=['肩の力をぬこう。糸を少し出してね。','輪が小さいときは、少しゆるめよう。','針が通らないときは、輪をゆるめよう。','5目ごとに短い色糸を通してね。','糸を切る前に、おうちの人と見よう。']
+const hints=['肩の力をぬこう。糸を少し出してね。','輪が小さいときは、針の太いところに合わせて、少しゆるめよう。','針が通らないときは、針の太いところに合わせて、輪をゆるめよう。','5目ごとに短い色糸を通してね。','糸を切る前に、おうちの人と見よう。']
 const safety='針とはさみは、おうちの人と使おう。'
 const finishSteps=['おうちの人と糸を15cm残して切ろう。','最後の輪を針でのばそう。','切った糸の先を輪から引きぬこう。','糸の先を軽く引いてとめよう。','とじ針で両はしの糸を裏へ通そう。','少しおり返して、余った糸を切ろう。']
 const workSteps=[
@@ -43,10 +43,20 @@ const workSteps=[
 ]
 const goals=['はじめの輪を作ろう','くさり編みを5目','10目編んで数えよう','20目編んで糸をとめよう','好きな作品を完成させよう']
 // Only child-facing instructional text gets reading aids; the certificate stays unchanged.
-const childText=t=>t.replace(/かぎ針|とじ針|編み|編む|編ん|針|輪|練習|記録|課題|認定証|印刷|作品|合格|級|続け|仕上げ|動画|左右|交差|確認|机|肩|反対|裏|余った/g,word=>{
- const readings={'かぎ針':'かぎばり','とじ針':'とじばり','編み':'あみ','編む':'あむ','編ん':'あん','針':'はり','輪':'わ','練習':'れんしゅう','記録':'きろく','課題':'かだい','認定証':'にんていしょう','印刷':'いんさつ','作品':'さくひん','合格':'ごうかく','級':'きゅう','続け':'つづけ','仕上げ':'しあげ','動画':'どうが','左右':'さゆう','交差':'こうさ','確認':'かくにん','机':'つくえ','肩':'かた','反対':'はんたい','裏':'うら','余った':'あまった'}
- return '<ruby>'+word+'<rt>'+readings[word]+'</rt></ruby>'
-})
+const readings={
+ 'かぎ針':'かぎばり','とじ針':'とじばり','編み':'あみ','編む':'あむ','編ん':'あん','編め':'あめ',
+ '針先':'はりさき','針':'はり','輪':'わ','練習':'れんしゅう','記録':'きろく','課題':'かだい',
+ '認定証':'にんていしょう','印刷':'いんさつ','作品':'さくひん','合格':'ごうかく','級':'きゅう',
+ '続け':'つづけ','仕上げ':'しあげ','動画':'どうが','左右':'さゆう','交差':'こうさ',
+ '確認':'かくにん','机':'つくえ','肩':'かた','反対':'はんたい','裏':'うら','余った':'あまった',
+ '好き':'すき','残':'のこ','最後':'さいご','完成':'かんせい','結び':'むすび','結ぶ':'むすぶ',
+ '選び':'えらび','選ぶ':'えらぶ','目標':'もくひょう','基本':'きほん','一周':'いっしゅう',
+ '別':'べつ','開く':'ひらく','目数':'めかず','手順':'てじゅん','用意':'ようい','親指':'おやゆび',
+ '人さし指':'ひとさしゆび','中指':'なかゆび','手首':'てくび','運動':'うんどう','両はし':'りょうはし',
+ '片方':'かたほう','力をぬく':'ちからをぬく','取り消す':'とりけす','置こう':'おこう'
+}
+const readingPattern=new RegExp(Object.keys(readings).sort((a,b)=>b.length-a.length).join('|'),'g')
+const childText=t=>t.replace(readingPattern,word=>'<ruby>'+word+'<rt>'+readings[word]+'</rt></ruby>')
 const video=i=>{let [name,url,author]=videos[i];return `<a class="video" href="https://www.youtube.com/watch?v=${url}" target="_blank" rel="noopener noreferrer">${ic('video')}<span>${childText(name)}<small>YouTube ・ ${author}</small></span>${ic('link')}</a>`}
 const btn=(text,go,cls='cta')=>`<button class="${cls}" data-go="${go}">${text}</button>`
 const photo=(i,cls='')=>`<img class="${cls}" src="./craft${i+1}.webp" alt="">`
@@ -60,7 +70,7 @@ const label=(j)=>j<5?RANK[j]+' にチャレンジ':'1級 クリア！'
 const row=(left,title,detail,to,cls='')=>btn(`${left}<span>${title}<small>${detail}</small></span>${ic('arrow')}`,to,'item '+cls)
 const badge=(x,done)=>`<span class="number ${done?'done':''}">${done?ic('check'):x}</span>`
 const saved=i=>{const v=p().counts?.[i];return Number.isInteger(v)&&v>=0&&v<=9999?v:0}
-function grid(){return `<div class="grid">${projects.map(([title,sub],i)=>btn(`${photo(i)}${completed(i)?'<span class="tag">✓ 完成</span>':saved(i)?'<span class="tag">'+saved(i)+'目</span>':''}<div class="between"><span><strong>${title}</strong><small>${sub}</small></span><span class="arrow">${ic('arrow')}</span></div>`,'work/'+i,'card')).join('')}</div>`}
+function grid(){return `<div class="grid">${projects.map(([title,sub],i)=>btn(`${photo(i)}${completed(i)?'<span class="tag">✓ <ruby>完成<rt>かんせい</rt></ruby></span>':saved(i)?'<span class="tag">'+saved(i)+'目</span>':''}<div class="between"><span><strong>${childText(title)}</strong><small>${childText(sub)}</small></span><span class="arrow">${ic('arrow')}</span></div>`,'work/'+i,'card')).join('')}</div>`}
 function home(){
  const resumed=p().records.length>0||Object.values(p().counts||{}).some(v=>v>0)
  return `<section class="play-hero">
@@ -68,19 +78,19 @@ function home(){
  ${btn('<span>'+(resumed?'つづきから':'いっしょに<ruby>編<rt>あ</rt></ruby>む')+'</span>'+ic('arrow'),next(),'cta play-start')}
  </section>
  <div class="between sec"><h2>${ic('flower')}作りたいものをえらぼう</h2></div>${grid()}
- <div class="box between"><div><b>れんしゅうスタンプ　${days(p()).length}日</b><br><small>${level()?RANK[level()-1]+'までクリア':'自分のペースで進もう'}</small></div>${btn('カードを見る'+ic('arrow'),'rank','ghost')}</div>`
+ <div class="box between"><div><b>れんしゅうスタンプ　${days(p()).length}日</b><br><small>${level()?childText(RANK[level()-1])+'までクリア':'自分のペースで進もう'}</small></div>${btn('カードを見る'+ic('arrow'),'rank','ghost')}</div>`
 }
 function rank(){
  const j=level()
  return `<h1>チャレンジカード</h1>
  <div class="track">${ranks().map(r=>'<i class="'+(r.achieved?'hit':r.j===j?'current':'')+'"></i>').join('')}</div>
- ${ranks().map(r=>row(badge(r.name,r.achieved),r.name+'　'+childText(goals[r.j]),r.achieved?r.achievedOn+'　合格！　認定証を見る':(r.j===j?'つぎの目標　':'')+'あと'+r.missing.length+'課題','grade/'+r.j,r.j===j?'now':'')).join('')}`
+ ${ranks().map(r=>row(badge(childText(r.name),r.achieved),childText(r.name+'　'+goals[r.j]),childText(r.achieved?r.achievedOn+'　合格！　認定証を見る':(r.j===j?'つぎの目標　':'')+'あと'+r.missing.length+'課題'),'grade/'+r.j,r.j===j?'now':'')).join('')}`
 }
 function grade(j){
  const r=ranks()[j]
- return `${btn('‹ カードにもどる','rank','ghost')}<h1 class="noprint">${r.name}　${childText(goals[j])}</h1>
- ${r.achieved?`<div class="center certificate">${ic('rank')}　あみもの認定証<strong>${r.name} 合格</strong>${goals[j]}<p>すべての課題ができたね！</p>${r.achievedOn}　まなびたね<br><small>おうちでの自己認定</small></div><button class="outline" data-act="print">認定証を印刷</button>`:''}
- <div class="noprint"><p>下の課題をひらいて、練習してみよう。</p>${r.cells.map(c=>row(badge(c.best>=c.need?'✓':'○',c.best>=c.need),taskLabel(c.i,c.need),(c.best>=c.need?'できた！':'れんしゅうする')+(c.i===2?'　ベスト '+c.best+'目':''),taskLink(c.i,c.need))).join('')}</div>`
+ return `${btn('‹ カードにもどる','rank','ghost')}<h1 class="noprint">${childText(r.name+'　'+goals[j])}</h1>
+ ${r.achieved?`<div class="center certificate">${ic('rank')}　あみもの認定証<strong>${r.name} 合格</strong>${goals[j]}<p>すべての課題ができたね！</p>${r.achievedOn}　まなびたね<br><small>おうちでの自己認定</small></div><button class="outline" data-act="print"><span>${childText("認定証を印刷")}</span></button>`:''}
+ <div class="noprint"><p>${childText("下の課題をひらいて、練習してみよう。")}</p>${r.cells.map(c=>row(badge(c.best>=c.need?'✓':'○',c.best>=c.need),childText(taskLabel(c.i,c.need)),(c.best>=c.need?'できた！':'れんしゅうする')+(c.i===2?'　ベスト '+c.best+'目':''),taskLink(c.i,c.need))).join('')}</div>`
 }
 
 const CHAIN_LIMIT=30
@@ -95,10 +105,17 @@ function chain(count,animate=false){
  ${count===0?'<span class="chain-empty">＋で くさりが のびるよ</span>':''}
  </div>`
 }
-const counter=(id,n=0)=>`<div class="counter"><b>あんだ目の数${n?'　目あて '+n+'目（あと '+Math.max(0,n-saved(id))+'目）':''}</b><div class="row"><button class="round" aria-label="1目へらす" data-act="minus">−</button><output aria-live="polite" aria-atomic="true">${saved(id)} 目</output><button class="round" aria-label="1目ふやす" data-act="plus">＋</button></div>${chain(saved(id))}<small>1目あんだら ＋ をおそう。</small></div>`
-const external='<small>おうちの人と見てね。YouTubeが別のタブで開くよ。</small>'
+const counterTitle=(count,goal)=>'<span>あんだ目の数</span>'+(goal?'<span class="counter-goal">目あて '+goal+'目（'+(count>=goal?'たっせい！':'あと '+(goal-count)+'目')+'）</span>':'')
+const counter=(id,n=0)=>`<div class="counter"><b>${counterTitle(saved(id),n)}</b><div class="row"><button class="round" aria-label="1目へらす" data-act="minus">−</button><output aria-live="polite" aria-atomic="true">${saved(id)} 目</output><button class="round" aria-label="1目ふやす" data-act="plus">＋</button></div>${chain(saved(id))}<small>1目あんだら ＋ をおそう。</small></div>`
+const external='<small class="video-note">'+childText('おうちの人と見てね。YouTubeが別のタブで開くよ。')+'</small>'
 const list=items=>'<ol>'+items.map(s=>'<li>'+childText(s)+'</li>').join('')+'</ol>'
-const saveBtn=(name='できた！')=>`<div class="actions"><button class="cta" data-act="save">${ic('check')}${name}</button><button class="outline" data-act="practice">${childText("練習だけ記録")}</button></div>`
+const saveBtn=(name='できた！')=>`<div class="actions"><button class="cta" data-act="save">${ic('check')}<span>${childText(name)}</span></button><button class="outline" data-act="practice"><span>${childText("練習だけ記録")}</span></button></div>`
+// Records are keyed by skill, not the target grade. Practice records count as prior experience.
+function lessonSave(i,n){
+ const count=saved(3),chainLesson=i===2
+ const visible=step===lessons[i].length-1||p().records.some(r=>r.skill===i)||(chainLesson&&count>=n)
+ return visible?saveBtn(chainLesson&&count<n?'目数を記録':'できた！'):''
+}
 function learn(i,n){
  const l=lessons[i],j=SK[i][2].indexOf(n),last=step===l.length-1
  return `${btn('‹ カードにもどる','grade/'+j,'ghost')}
@@ -107,34 +124,35 @@ function learn(i,n){
  <h2 class="step-instruction" tabindex="-1">${childText(l[step])}</h2>
  ${i===2?counter(3,n):''}
  <div class="step-nav"><button class="outline" data-step="-1" ${step===0?'disabled':''}>‹ もどる</button>${last?'':'<button class="cta" data-step="1">つぎ ›</button>'}</div>
- ${last?saveBtn():''}
+ <div class="lesson-records">${lessonSave(i,n)}</div>
  <a class="outline lesson-video" href="https://www.youtube.com/watch?v=${videos[i][1]}" target="_blank" rel="noopener noreferrer">${ic('video')} <span>${childText("動画を見る")}<small> ${videos[i][2]}</small></span> ${ic('link')}</a>
+ ${external}
  <details><summary>こまったとき</summary><p>${childText(hints[i])}</p></details>
  <small class="safety">${childText(safety)}</small>
  ${i===2?'<div class="center"><button data-act="zero" class="ghost">目の数を0にもどす</button></div>':''}</section>`
 }
 function work(i){
  let [name,sub,len,fit]=projects[i]
- return `${btn('‹ 作品をえらぶ','works','ghost')}<section class="box">${photo(i,'cover')}<h2>${name}</h2><p>毛糸・かぎ針・はさみ・とじ針${i===0?'・本':''}を用意しよう。針とはさみはおうちの人と使ってね。</p>
- <details><summary>① はじめの輪を作る</summary>${list(lessons[1])}${video(1)}</details>
- <h3 style="margin-top:20px">② くさり編みを続けよう</h3><p>${childText(len)}</p>${video(2)}${counter(i)}<p>${childText(fit)}</p>
- <h3>③ 仕上げよう</h3>${list([...finishSteps,...workSteps[i]])}${video(4)}${external}
+ return `${btn(childText('‹ 作品をえらぶ'),'works','ghost')}<section class="box">${photo(i,'cover')}<h2>${name}</h2><p>${childText("毛糸・かぎ針・はさみ・とじ針"+(i===0?"・本":"")+"を用意しよう。針とはさみはおうちの人と使ってね。")}</p>
+ <details><summary>${childText("① はじめの輪を作る")}</summary>${list(lessons[1])}${video(1)}</details>
+ <h3 style="margin-top:20px">${childText("② くさり編みを続けよう")}</h3><p>${childText(len)}</p>${video(2)}${counter(i)}<p>${childText(fit)}</p>
+ <h3>${childText("③ 仕上げよう")}</h3>${list([...finishSteps,...workSteps[i]])}${video(4)}${external}
  ${saveBtn('作品ができた！')}<div class="center"><button class="ghost" data-act="zero">カウンターを0にもどす</button></div></section>`
 }
 function log(){
  const ds=days(p()),history=ordered(p()).reverse()
- return `<h1>わたしのきろく</h1><div class="box"><h2>${ic('log')}れんしゅうした日　${ds.length}日</h2><p>一番長く ${longest(p())}日つづけた　・　くさりあみのベスト ${best(p(),2)||0}目</p><div class="stamps">${ds.length?ds.slice(-14).map(d=>'<span>'+ic('flower')+' '+d.slice(5).replace('-','/')+'</span>').join(''):'れんしゅうを記録すると、ここにお花がさくよ。'}</div></div>
- <h2>これまでのれんしゅう</h2>${history.length?history.map((r,i)=>`<div class="between item"><span>${r.skill===5?projects[r.project]?.[0]||'作品づくり':skillNames[r.skill]}<small style="display:block">${r.date}　${r.type==='practice'?'れんしゅうしたよ':r.skill===2?r.value+'目':'できた！'}</small></span><button data-remove="${i}" class="ghost">取り消す</button></div>`).join(''):btn('はじめてのレッスンへ',next(),'ghost')}`
+ return `<h1>わたしのきろく</h1><div class="box"><h2>${ic('log')}れんしゅうした日　${ds.length}日</h2><p>一番長く ${longest(p())}日つづけた　・　くさりあみのベスト ${best(p(),2)||0}目</p><div class="stamps">${ds.length?ds.slice(-14).map(d=>'<span>'+ic('flower')+' '+d.slice(5).replace('-','/')+'</span>').join(''):childText('れんしゅうを記録すると、ここにお花がさくよ。')}</div></div>
+ <h2>これまでのれんしゅう</h2>${history.length?history.map((r,i)=>`<div class="between item"><span>${childText(r.skill===5?projects[r.project]?.[0]||'作品づくり':skillNames[r.skill])}<small style="display:block">${r.date}　${r.type==='practice'?'れんしゅうしたよ':r.skill===2?r.value+'目':'できた！'}</small></span><button data-remove="${i}" class="ghost"><span>${childText("取り消す")}</span></button></div>`).join(''):btn('はじめてのレッスンへ',next(),'ghost')}`
 }
 let page='home',i=0,n=0,step=0,message='',busy=false,shownStitchHint=false
 function render(){
  const menu=[['home','ホーム'],['rank','チャレンジカード'],['video','お手本動画'],['log','きろく']]
  const group=({grade:'rank',learn:'rank',work:'home',works:'home',success:'log'})[page]||page
- document.querySelector('nav').innerHTML=menu.map(([key,t])=>btn(ic(key)+t,key,key===group?'active':'')).join('')
+ document.querySelector('nav').innerHTML=menu.map(([key,t])=>btn(ic(key)+'<span>'+childText(t)+'</span>',key,key===group?'active':'')).join('')
  let views={home,rank,grade:()=>grade(i),learn:()=>learn(i,n),work:()=>work(i),log,
- works:()=>'<h1>作品をえらぼう</h1><p>くさりあみで作ろう。</p>'+grid(),
- video:()=>'<h1>お手本動画</h1><p>'+external+'</p>'+[5,0,1,2,3,4].map(video).join('')+'<p class="muted">クロバーの道具・持ち方・作り目は、シュシュの動画の一部だよ。見たいところだけまねしてね。</p>'+btn('練習してみる',next()),
- success:()=>`<div class="box center">${photo(-1,'reward')}<h1>${message}</h1><p>れんしゅうスタンプ　${days(p()).length}日目</p><div class="actions">${btn(level()===5?'作品をえらぶ':'次の課題へ',next())}${btn('カードを見る','rank','outline')}</div>${level()?btn(RANK[level()-1]+'の認定証を見る','grade/'+(level()-1),'ghost'):''}</div>`}
+ works:()=>'<h1>'+childText('作品をえらぼう')+'</h1><p>くさりあみで作ろう。</p>'+grid(),
+ video:()=>'<h1>'+childText('お手本動画')+'</h1><p>'+external+'</p>'+[5,0,1,2,3,4].map(video).join('')+'<p class="muted">'+childText('クロバーの道具・持ち方・作り目は、シュシュの動画の一部だよ。見たいところだけまねしてね。')+'</p>'+btn(childText('練習してみる'),next()),
+ success:()=>`<div class="box center">${photo(-1,'reward')}<h1>${childText(message)}</h1><p>れんしゅうスタンプ　${days(p()).length}日目</p><div class="actions">${btn(childText(level()===5?'作品をえらぶ':'次の課題へ'),next())}${btn('カードを見る','rank','outline')}</div>${level()?btn(childText(RANK[level()-1]+'の認定証を見る'),'grade/'+(level()-1),'ghost'):''}</div>`}
  main.innerHTML=page==='home'?home():'<div class="narrow">'+views[page]()+'</div>'
  showStatus()
 }
@@ -278,25 +296,29 @@ document.addEventListener('click',async e=>{
  }
  if(remove!=null){
   const r=ordered(p()).reverse()[+remove]
-  if(confirm('この記録を取り消す？ 級と練習日も計算しなおすよ。')&&await update(q=>q.records=q.records.filter(x=>x.id!==r.id)))render()
+  if(confirm('このきろくを取り消す？ きゅうとれんしゅう日も計算しなおすよ。')&&await update(q=>q.records=q.records.filter(x=>x.id!==r.id)))render()
   return
  }
  const workMode=page==='work',k=workMode?i:3,count=saved(k)
  if(['plus','minus','zero'].includes(act)){
-  if(act==='zero'&&count&&!confirm('数えている目を0にもどす？ 保存したベストは残るよ。'))return
+  if(act==='zero'&&count&&!confirm('数えている目を0にもどす？ きろくしたベストはのこるよ。'))return
   let num=act==='zero'?0:Math.min(9999,Math.max(0,count+(act==='plus'?1:-1)))
   if(await update(q=>{q.counts??={};q.counts[k]=num})){
    const counterEl=main.querySelector('.counter')
    counterEl.querySelector('output').textContent=num+' 目'
    counterEl.querySelector('.chain-window').outerHTML=chain(num,num>count)
    const goal=page==='learn'?n:0
-   counterEl.querySelector('b').textContent='あんだ目の数'+(goal?'　目あて '+goal+'目（あと '+Math.max(0,goal-num)+'目）':'')
+   counterEl.querySelector('b').innerHTML=counterTitle(num,goal)
+   if(page==='learn'){
+    main.querySelector('.lesson-records').innerHTML=lessonSave(i,n)
+    main.querySelectorAll('.lesson-records [data-act]').forEach(button=>button.disabled=!engine.writable)
+   }
    maybeShowStitchHint(count,num)
   }
   return
  }
  const practice=act==='practice',old=level(),skill=workMode?5:i
- if(!practice&&skill===2&&!count){alert('編めた目の数を ＋ で入れてね。');return}
+ if(!practice&&skill===2&&!count){alert('あめた目の数を ＋ で入れてね。');return}
  let value=practice?0:skill===2?count:1
  if(await update((q,s)=>{
   const record=(skill,value,extra={})=>addRecord(s,q.id,makeRecord({skill,value,date:today(),type:practice?'practice':'count',...extra}))

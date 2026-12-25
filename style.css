@@ -111,7 +111,7 @@ button:disabled { opacity:.55; cursor:default; }
 .play-hero{background:linear-gradient(145deg,#fff0e0,#fbe0e9);border:1px solid #f0d4d9;border-radius:28px;padding:24px;display:grid;justify-items:center;gap:16px;min-height:215px}
 .hero-yarn{display:flex;align-items:center;justify-content:center;gap:7px;max-width:100%}
 .yarn-ball{font-size:67px;line-height:1.2}
-.hero-chain{display:flex;align-items:center;color:#b43f69;gap:1px;font-size:25px;font-weight:900;letter-spacing:-.12em}
+.hero-chain{display:flex;align-items:center;color:#b43f69;gap:6px;font-size:25px;font-weight:900;letter-spacing:0}
 .hero-chain span{animation:hero-grow 2.4s ease-in-out infinite;animation-delay:calc(var(--delay)*.12s)}
 .play-start{font-size:clamp(23px,4vw,32px);min-height:72px;padding:15px 32px;max-width:100%;width:min(100%,430px)}
 .play-start ruby{ruby-align:center}.play-start rt{font-size:.48em}
@@ -138,3 +138,11 @@ button:disabled { opacity:.55; cursor:default; }
 @keyframes hero-grow{0%,100%{opacity:.65;transform:translateY(0)}45%{opacity:1;transform:translateY(-4px)}}
 @media(max-width:600px){.play-hero{padding:18px;min-height:186px}.play-start{min-height:62px;padding:12px 14px}.yarn-ball{font-size:56px}.chain-stitch{width:23px;font-size:26px}.chain-window{gap:9px 2px}.lesson .step-instruction{min-height:2.8em}.step-nav button{min-height:50px}}
 @media(prefers-reduced-motion:reduce){.hero-chain span,.chain-stitch.newest{animation:none!important}}
+
+/* Keep reading aids and video guidance readable at both phone and tablet widths. */
+.lesson .video-note{display:block;margin:6px 0 12px;line-height:1.7}
+ruby{ruby-position:over}
+rt{font-size:.55em;font-weight:600;letter-spacing:0}
+
+.counter b{display:flex;flex-wrap:wrap;justify-content:center;gap:0 .65em}
+.counter-goal{white-space:nowrap}

@@ -8,6 +8,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+def dismiss_stitch_hint(page):
+    hint = page.locator('#stitch-hint')
+    hint.wait_for()
+    assert 'このV1こが「1目（ひとめ）」' in hint.inner_text()
+    hint.locator('[data-act=close-hint]').click()
+    assert not hint.is_visible()
+
 def run(browser, width):
     context = browser.new_context(viewport={'width': width, 'height': 844})
     page = context.new_page()
@@ -25,6 +32,7 @@ def run(browser, width):
     work()
     act('plus')
     page.wait_for_function("document.querySelector('output').textContent.includes('1')")
+    dismiss_stitch_hint(page)
     page.evaluate("()=>{window.write=Storage.prototype.setItem; Storage.prototype.setItem=()=>{throw Error('quota')}}")
     act('plus')
     page.locator('[data-act=retry]').wait_for()
@@ -75,6 +83,7 @@ def check_exports(browser):
     page.locator('.grid button').first.click()
     page.locator('[data-act=plus]').click()
     page.wait_for_function("document.querySelector('output').textContent.includes('1')")
+    dismiss_stitch_hint(page)
     def stored():
         return page.evaluate('(key)=>localStorage.getItem(key)', KEY)
     original = stored()
@@ -144,6 +153,7 @@ def recovery(browser):
     assert warned() and stored() is None
     page.evaluate('window.releaseLock()')
     page.wait_for_function("document.querySelector('output').textContent.includes('1')")
+    dismiss_stitch_hint(page)
     assert not warned()
     page.locator('[data-act=save]').click()
     page.locator('.reward').wait_for()
@@ -239,12 +249,114 @@ def rollback_choices(browser):
     context.close()
     print('PASS unique rollback list, dates and fullwidth choice')
 
+
+def play_phase2(browser, width):
+    context = browser.new_context(viewport={'width': width, 'height': 844}, reduced_motion='reduce')
+    page = context.new_page()
+    page.set_default_timeout(10000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(url)
+    def click(selector):
+        page.locator(selector).click()
+    def no_overflow():
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.body.scrollWidth<=innerWidth')
+    def count(n):
+        page.wait_for_function("(n)=>document.querySelector('output').textContent===n+' 目'", arg=n)
+        assert page.locator('.chain-stitch').count() == min(n,30)
+        assert page.locator('.chain-window').get_attribute('data-total') == str(n)
+        assert page.locator('.chain-stitch').evaluate_all('(els)=>els.map(e=>+e.dataset.number)') == list(range(max(1,n-29),n+1))
+        assert page.locator('.tenth').evaluate_all('(els)=>els.map(e=>+e.dataset.number)') == [v for v in range(max(1,n-29),n+1) if v%10==0]
+        assert page.locator('output').get_attribute('aria-live') == 'polite'
+        no_overflow()
+    def finish():
+        while page.locator('[data-step="1"]').count():
+            assert page.locator('[data-act=save]').count()==0
+            assert page.locator('[data-act=practice]').count()==0
+            assert page.locator('.step-instruction').count()==1
+            click('[data-step="1"]')
+        assert page.locator('[data-act=practice]').is_visible()
+        click('[data-act=save]')
+        page.locator('.reward').wait_for()
+        click('nav [data-go=home]')
+    def screenshot(name):
+        Path('screenshots').mkdir(exist_ok=True)
+        page.screenshot(path=f'screenshots/{name}-{width}.png', full_page=True, animations='disabled')
+    start=page.locator('.play-start')
+    assert 'いっしょに' in start.inner_text()
+    assert page.locator('.play-hero button').count()==1
+    assert page.locator('.play-hero p').count()==0
+    assert page.locator('.hero-chain span').first.evaluate('(e)=>getComputedStyle(e).animationName')=='none'
+    no_overflow()
+    screenshot('home')
+    click('.play-start')
+    assert page.locator('.step-instruction').count()==1
+    assert page.locator('[data-step="-1"]').is_disabled()
+    first=page.locator('.step-instruction').inner_text()
+    click('[data-step="1"]')
+    assert page.locator('.step-instruction').inner_text()!=first
+    click('[data-step="-1"]')
+    assert page.locator('.step-instruction').inner_text()==first
+    assert page.locator('.lesson-video').get_attribute('href').startswith('https://www.youtube.com/')
+    finish()
+    assert 'つづきから' in start.inner_text()
+    click('.play-start')
+    finish()
+    click('.play-start')
+    count(0)
+    click('[data-act=minus]')
+    count(0)
+    click('[data-act=plus]')
+    count(1)
+    dismiss_stitch_hint(page)
+    assert page.locator('.chain-stitch.newest').evaluate('(e)=>getComputedStyle(e).animationName')=='none'
+    click('[data-step="1"]')
+    count(1)
+    click('[data-step="-1"]')
+    count(1)
+    for n in range(2,11):
+        click('[data-act=plus]')
+        count(n)
+    assert page.locator('.chain-mark').inner_text()=='10'
+    click('[data-act=minus]')
+    count(9)
+    click('[data-act=plus]')
+    count(10)
+    screenshot('lesson')
+    # Each of the three existing project counters is independent and uses the same renderer.
+    for i in range(3):
+        click('nav [data-go=home]')
+        click(f'.grid [data-go="work/{i}"]')
+        count(0)
+        click('[data-act=plus]')
+        count(1)
+        assert not page.locator('#stitch-hint').is_visible()
+        click('[data-act=minus]')
+        count(0)
+    # Seed only existing fields in the disposable context, then check the actual reloaded UI.
+    page.evaluate("""key=>{const data=JSON.parse(localStorage.getItem(key));
+      data.profiles[0].counts['3']=9999;localStorage.setItem(key,JSON.stringify(data))}""",KEY)
+    page.reload()
+    click('.play-start')
+    count(9999)
+    assert page.locator('.chain-ellipsis').is_visible()
+    click('[data-act=plus]')
+    count(9999)
+    click('[data-act=minus]')
+    count(9998)
+    click('[data-step="1"]')
+    count(9998)
+    assert not errors, errors
+    context.close()
+    print('PASS Phase 2-A chain, steps, projects, reduced motion and viewport',width)
+
 with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_playwright() as pw:
     url = f'http://127.0.0.1:{server.server_port}/'
     threading.Thread(target=server.serve_forever,daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'))
     for width in [390,768]:
         run(browser,width)
+        play_phase2(browser,width)
     check_exports(browser)
     recovery(browser)
     rollback_choices(browser)

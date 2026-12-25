@@ -13,9 +13,9 @@ const ic=k=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" stroke="cu
 const engine=new StorageEngine(),temp=fresh(),main=document.querySelector('main'),warn=document.querySelector('#warn')
 const p=()=>profile(engine.data||temp),ranks=()=>rankData(p()),level=()=>ranks().filter(r=>r.achieved).length
 const projects=[
- ['タッセルしおり','本の長さに合わせよう','本の高さより3cm長くなるまで編もう。','本に当てて、上下から少し出るか見よう。','毛糸を12cmずつ5本切り、そろえて半分に折るよ。折った輪をしおりの端の目に通し、その輪に束の先を全部くぐらせて引こう。ふさの長さをそろえたら完成！'],
- ['ふんわりリボン','ちょう結びに挑戦','まずは35cmくらい。糸を切る前に一度ちょう結びを試そう。','結んだときに左右の輪が作れる長さにしよう。','ひもの両端を交差させ、片方を下から通してひと結び。左右に輪を作り、輪どうしを同じように結ぼう。左右を少しずつ引いて大きさをそろえてね。'],
- ['ブレスレット','手首に合わせて作ろう','手首をゆったり一周する長さに、ちょう結び用の20cmを足して編もう。','結び目を作る分の長さも残っているかな？','おうちの人と、指が2本入るくらいゆるくちょう結びしよう。すぐに外せるか確かめてね。運動やねるときは外そう。']
+ ['タッセルしおり','本の長さに合わせよう','本の高さより3cm長くなるまであもう。','本に当てて、上下から少し出るか見よう。','毛糸を12cmずつ5本切り、そろえて半分に折るよ。折った輪をしおりの端の目に通し、その輪に束の先を全部くぐらせて引こう。ふさの長さをそろえたら完成！'],
+ ['ふんわりリボン','ちょうむすびにちょうせん','まずは35cmくらい。糸を切る前にちょうむすびをためそう。','左右の輪を作れる長さにしよう。','ひもの両端を交差させ、片方を下から通してひと結び。左右に輪を作り、輪どうしを同じように結ぼう。左右を少しずつ引いて大きさをそろえてね。'],
+ ['ブレスレット','手首に合わせて作ろう','手首をゆったり一周する長さに、ちょう結び用の20cmを足してあもう。','むすび目を作る分の長さも残っているかな？','おうちの人と、指が2本入るくらいゆるくちょう結びしよう。すぐに外せるか確かめてね。運動やねるときは外そう。']
 ]
 const videos=[
  ['糸とかぎ針の持ち方','MT5435DAAxY&t=92s','クロバー　1:32〜'],
@@ -25,21 +25,36 @@ const videos=[
  ['糸のしまつの基本','9KDW4ykzpfM','クロバー'],
  ['道具と毛糸の選び方','MT5435DAAxY&t=44s','クロバー　0:44〜']
 ]
+// A step is one action (or one check); changing steps never changes storage.
 const lessons=[
- ['好きな色の毛糸と、毛糸のラベルに書いてあるサイズのかぎ針を用意しよう。','いつもえんぴつを持つ手で、かぎ針を軽く持つよ。','反対の手の人さし指に、毛糸の玉につながる糸をかけよう。','力をぬいて、糸を少しずつ送れるかな？'],
- ['糸のはしを15cmくらい残して、毛糸の玉につながる糸を上に重ね、小さな輪を作るよ。','輪の中から、玉につながる糸を少しだけ引き出して、新しい輪を作ろう。','新しい輪にかぎ針を入れ、下の結び目をそっとしめよう。玉側の糸を引いて輪を針に合わせるよ。','針に輪がひとつあって、針がするっと動くかな？'],
- ['はじめの輪に針を入れたら、結び目を親指と中指でつまもう。','玉につながる糸をかぎ針ですくって、針のくぼみにかけるよ。','針先を少し下に向けて、糸を輪の中から引き出そう。これで1目！ 続けるときは、つまむ位置を針の近くへずらしてね。','下にできたVの形を数えてね。針にかかっている輪と最初の結び目は数えないよ。'],
- ['編んだくさりを、ひっぱらずに机に置いてみよう。','アルファベットの「V」がずらっとならんでいるほうを上にしよう。','針のすぐ下から、Vをひとつずつ指でさして数えよう。','最初の結び目と針にある輪を入れずに、Vを10こ見つけられたかな？'],
- ['ここで編み終わっていいか、長さを確かめよう。','おうちの人と、糸を15cmくらい残して切ろう。','最後の輪を針で大きく引きのばし、切った糸の先がすっかり抜けたら、糸の先を軽く引いてとめるよ。','そっと引いてもくさりがほどけないかな？']
+ ['好きな色の毛糸をえらぼう。','毛糸のラベルに合うかぎ針を用意。','えんぴつを持つ手で、針を軽く持とう。','反対の人さし指に糸をかけよう。','力をぬいて、糸を少しずつ送ろう。'],
+ ['糸のはしを15cmくらい残そう。','玉につながる糸を上にして輪を作ろう。','輪から玉につながる糸を引き出そう。','新しい輪にかぎ針を入れよう。','下のむすび目をそっとしめよう。','玉の糸を引き、輪を針に合わせよう。','針がするっと動くかたしかめよう。'],
+ ['輪に針を入れよう。','むすび目を親指と中指でつまもう。','玉の糸を針のくぼみにかけよう。','針先を下にして、糸を輪から出そう。','1目あんだら＋を1回おそう。','つまむ場所を針の近くへずらそう。','同じ動きで、くさりをのばそう。','Vの形を数えよう。針の輪は数えないよ。','はじめのむすび目も数えないよ。'],
+ ['くさりを引っぱらず、机に置こう。','Vがならんだほうを上にしよう。','針のすぐ下から、Vを指で数えよう。','針の輪とはじめのむすび目は数えないよ。','Vを10こ見つけられたかな？'],
+ ['あみ終わる長さかたしかめよう。','おうちの人と糸を15cm残して切ろう。','最後の輪を針で大きくのばそう。','切った糸の先を輪から引きぬこう。','糸の先を軽く引いてとめよう。','そっと引いてもほどけないかな？']
+]
+const hints=['肩の力をぬこう。糸を少し出してね。','輪が小さいときは、少しゆるめよう。','針が通らないときは、輪をゆるめよう。','5目ごとに短い色糸を通してね。','糸を切る前に、おうちの人と見よう。']
+const safety='針とはさみは、おうちの人と使おう。'
+const finishSteps=['おうちの人と糸を15cm残して切ろう。','最後の輪を針でのばそう。','切った糸の先を輪から引きぬこう。','糸の先を軽く引いてとめよう。','とじ針で両はしの糸を裏へ通そう。','少しおり返して、余った糸を切ろう。']
+const workSteps=[
+ ['毛糸を12cmずつ5本切ろう。','そろえて半分におろう。','輪をしおりのはしの目に通そう。','輪に糸の先を全部くぐらせよう。','糸を引き、ふさの長さをそろえよう。'],
+ ['ひもの両はしを交差させよう。','片方を下から通してひとむすび。','左右に輪を作ろう。','輪どうしを同じようにむすぼう。','少しずつ引き、大きさをそろえよう。'],
+ ['おうちの人とゆるくちょうむすび。','指が2本入るかたしかめよう。','すぐに外せるかたしかめよう。','運動やねるときは外そう。']
 ]
 const goals=['はじめの輪を作ろう','くさり編みを5目','10目編んで数えよう','20目編んで糸をとめよう','好きな作品を完成させよう']
-const video=i=>{let [name,url,author]=videos[i];return `<a class="video" href="https://www.youtube.com/watch?v=${url}" target="_blank" rel="noopener noreferrer">${ic('video')}<span>${name}<small>YouTube ・ ${author}</small></span>${ic('link')}</a>`}
+// Only child-facing instructional text gets reading aids; the certificate stays unchanged.
+const childText=t=>t.replace(/かぎ針|とじ針|編み|編む|編ん|針|輪|練習|記録|課題|認定証|印刷|作品|合格|級|続け|仕上げ|動画|左右|交差|確認|机|肩|反対|裏|余った/g,word=>{
+ const readings={'かぎ針':'かぎばり','とじ針':'とじばり','編み':'あみ','編む':'あむ','編ん':'あん','針':'はり','輪':'わ','練習':'れんしゅう','記録':'きろく','課題':'かだい','認定証':'にんていしょう','印刷':'いんさつ','作品':'さくひん','合格':'ごうかく','級':'きゅう','続け':'つづけ','仕上げ':'しあげ','動画':'どうが','左右':'さゆう','交差':'こうさ','確認':'かくにん','机':'つくえ','肩':'かた','反対':'はんたい','裏':'うら','余った':'あまった'}
+ return '<ruby>'+word+'<rt>'+readings[word]+'</rt></ruby>'
+})
+const video=i=>{let [name,url,author]=videos[i];return `<a class="video" href="https://www.youtube.com/watch?v=${url}" target="_blank" rel="noopener noreferrer">${ic('video')}<span>${childText(name)}<small>YouTube ・ ${author}</small></span>${ic('link')}</a>`}
 const btn=(text,go,cls='cta')=>`<button class="${cls}" data-go="${go}">${text}</button>`
 const photo=(i,cls='')=>`<img class="${cls}" src="./craft${i+1}.webp" alt="">`
 const tasks=(j)=>ranks()[j].cells.filter(c=>c.need>(SK[c.i][2][j-1]||0))
 const completed=i=>p().records.some(r=>r.skill===5&&r.value&&r.project===i)
 const taskLink=(i,n)=>i===5?'works':'learn/'+i+'/'+n
-const taskLabel=(i,n)=>i===2?'くさり編みを'+n+'目':SK[i][0]
+const skillNames=['糸とかぎ針を持つ','はじめの輪を作る','くさりあみ','Vの形を10こ数える','さいごの糸をとめる','作品をひとつ作る']
+const taskLabel=(i,n)=>i===2?'くさりあみを'+n+'目':skillNames[i]
 const next=()=>{let t=ranks()[level()]?.missing[0];return t?taskLink(t.i,t.need):'works'}
 const label=(j)=>j<5?RANK[j]+' にチャレンジ':'1級 クリア！'
 const row=(left,title,detail,to,cls='')=>btn(`${left}<span>${title}<small>${detail}</small></span>${ic('arrow')}`,to,'item '+cls)
@@ -47,67 +62,89 @@ const badge=(x,done)=>`<span class="number ${done?'done':''}">${done?ic('check')
 const saved=i=>{const v=p().counts?.[i];return Number.isInteger(v)&&v>=0&&v<=9999?v:0}
 function grid(){return `<div class="grid">${projects.map(([title,sub],i)=>btn(`${photo(i)}${completed(i)?'<span class="tag">✓ 完成</span>':saved(i)?'<span class="tag">'+saved(i)+'目</span>':''}<div class="between"><span><strong>${title}</strong><small>${sub}</small></span><span class="arrow">${ic('arrow')}</span></div>`,'work/'+i,'card')).join('')}</div>`}
 function home(){
- let j=level(),m=ranks()[j]?.missing[0],newbie=!p().records.length
- return `<section class="hero">${photo(-1)}<svg aria-hidden="true" class="stars" viewBox="0 0 480 320"><g fill="#fff6dc"><path d="M78 55q0 24-16 24 16 1 16 24 2-23 17-24-16-1-17-24M421 208q0 18-13 18 13 1 13 19 2-18 15-19-14 0-15-18M99 111l5 10-5 11-5-11Z"/></g><path d="M397 69C382 44 362 55 371 71L400 92Q432 58 413 53Q403 51 397 69Z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>
- <div><span class="tag">${ic('star')} ${label(j)}</span><h1>${newbie?'はじめてのかぎ針編み':goals[j]||'あみもの名人だね！'}</h1>
- <p>${newbie?'動画を見ながら、はじめの輪を作ってみよう！':m?''+(m.i===2?'いま '+saved(3)+'目　・　ベスト '+(best(p(),2)||0)+'目':'次の課題　'+taskLabel(m.i,m.need)):'ほかの作品にもチャレンジしてみよう。'}</p>
- ${btn((newbie?'レッスンをはじめる':m?'つづきから編む':'作品をえらぶ')+ic('arrow'),next())}</div></section>
+ const resumed=p().records.length>0||Object.values(p().counts||{}).some(v=>v>0)
+ return `<section class="play-hero">
+ <div class="hero-yarn" aria-hidden="true"><span class="yarn-ball">🧶</span><span class="hero-chain">${Array.from({length:6},(_,j)=>'<span style="--delay:'+j+'">V</span>').join('')}</span></div>
+ ${btn('<span>'+(resumed?'つづきから':'いっしょに<ruby>編<rt>あ</rt></ruby>む')+'</span>'+ic('arrow'),next(),'cta play-start')}
+ </section>
  <div class="between sec"><h2>${ic('flower')}作りたいものをえらぼう</h2></div>${grid()}
- <div class="box between"><div><b>れんしゅうスタンプ　${days(p()).length}日</b><br><small>${level()?RANK[j-1]+'までクリア':'自分のペースで進めよう'}</small></div>${btn('カードを見る'+ic('arrow'),'rank','ghost')}</div>`
+ <div class="box between"><div><b>れんしゅうスタンプ　${days(p()).length}日</b><br><small>${level()?RANK[level()-1]+'までクリア':'自分のペースで進もう'}</small></div>${btn('カードを見る'+ic('arrow'),'rank','ghost')}</div>`
 }
 function rank(){
  const j=level()
- return `<h1>チャレンジカード</h1><p>できたことを記録して、5級から1級まで進もう。<br>先に記録した分も、前の級が終わると一緒に合格になるよ。</p>
+ return `<h1>チャレンジカード</h1>
  <div class="track">${ranks().map(r=>'<i class="'+(r.achieved?'hit':r.j===j?'current':'')+'"></i>').join('')}</div>
- ${ranks().map(r=>row(badge(r.name,r.achieved),r.name+'　'+goals[r.j],r.achieved?r.achievedOn+'　合格！　認定証を見る':(r.j===j?'つぎの目標　':'')+'あと'+r.missing.length+'課題','grade/'+r.j,r.j===j?'now':'')).join('')}<small>まなびたねの練習用の級です。自分で「できた！」を記録します。</small>`
+ ${ranks().map(r=>row(badge(r.name,r.achieved),r.name+'　'+childText(goals[r.j]),r.achieved?r.achievedOn+'　合格！　認定証を見る':(r.j===j?'つぎの目標　':'')+'あと'+r.missing.length+'課題','grade/'+r.j,r.j===j?'now':'')).join('')}`
 }
 function grade(j){
  const r=ranks()[j]
- return `${btn('‹ カードにもどる','rank','ghost')}<h1 class="noprint">${r.name}　${goals[j]}</h1>
+ return `${btn('‹ カードにもどる','rank','ghost')}<h1 class="noprint">${r.name}　${childText(goals[j])}</h1>
  ${r.achieved?`<div class="center certificate">${ic('rank')}　あみもの認定証<strong>${r.name} 合格</strong>${goals[j]}<p>すべての課題ができたね！</p>${r.achievedOn}　まなびたね<br><small>おうちでの自己認定</small></div><button class="outline" data-act="print">認定証を印刷</button>`:''}
  <div class="noprint"><p>下の課題をひらいて、練習してみよう。</p>${r.cells.map(c=>row(badge(c.best>=c.need?'✓':'○',c.best>=c.need),taskLabel(c.i,c.need),(c.best>=c.need?'できた！':'れんしゅうする')+(c.i===2?'　ベスト '+c.best+'目':''),taskLink(c.i,c.need))).join('')}</div>`
 }
 
-const counter=(id,n=0)=>`<div class="counter"><b>編んだ目の数${n?'　目標 '+n+'目':''}</b><div class="row"><button class="round" aria-label="1目へらす" data-act="minus">−</button><output aria-live="polite">${saved(id)} 目</output><button class="round" aria-label="1目ふやす" data-act="plus">＋</button></div><small>1目編んだら ＋ を押してね。</small></div>`
+const CHAIN_LIMIT=30
+function chain(count,animate=false){
+ const first=Math.max(1,count-CHAIN_LIMIT+1)
+ return `<div class="chain-window" aria-hidden="true" data-total="${count}">
+ ${first>1?'<span class="chain-ellipsis">…</span>':''}
+ ${Array.from({length:Math.min(count,CHAIN_LIMIT)},(_,offset)=>{
+  const number=first+offset
+  return '<span class="chain-stitch'+(number%10===0?' tenth':'')+(animate&&number===count?' newest':'')+'" data-number="'+number+'">V'+(number%10===0?'<span class="chain-mark">'+number+'</span>':'')+'</span>'
+ }).join('')}
+ ${count===0?'<span class="chain-empty">＋で くさりが のびるよ</span>':''}
+ </div>`
+}
+const counter=(id,n=0)=>`<div class="counter"><b>あんだ目の数${n?'　目あて '+n+'目（あと '+Math.max(0,n-saved(id))+'目）':''}</b><div class="row"><button class="round" aria-label="1目へらす" data-act="minus">−</button><output aria-live="polite" aria-atomic="true">${saved(id)} 目</output><button class="round" aria-label="1目ふやす" data-act="plus">＋</button></div>${chain(saved(id))}<small>1目あんだら ＋ をおそう。</small></div>`
 const external='<small>おうちの人と見てね。YouTubeが別のタブで開くよ。</small>'
-const list=items=>'<ol>'+items.map(s=>'<li>'+s+'</li>').join('')+'</ol>'
-const saveBtn=(name='できた！')=>`<div class="actions"><button class="cta" data-act="save">${ic('check')}${name}</button><button class="outline" data-act="practice">練習だけ記録</button></div>`
+const list=items=>'<ol>'+items.map(s=>'<li>'+childText(s)+'</li>').join('')+'</ol>'
+const saveBtn=(name='できた！')=>`<div class="actions"><button class="cta" data-act="save">${ic('check')}${name}</button><button class="outline" data-act="practice">${childText("練習だけ記録")}</button></div>`
 function learn(i,n){
- const l=lessons[i],j=SK[i][2].indexOf(n)
- return `${btn('‹ '+RANK[j]+'の課題','grade/'+j,'ghost')}
- <section class="box"><span class="tag">${RANK[j]}　かぎ針編み</span><h1>${taskLabel(i,n)}</h1>${video(i)}${external}
- ${list(l.slice(0,3))}<b>できたかチェック</b><p>${l[3]}</p>
- ${i===2?counter(3,n)+'<small>目標の途中でも記録できるよ。前の続きなら、そのまま目を足してね。</small>':''}
- <details><summary>うまくいかないときは？</summary><p>${['肩の力をぬいてみよう。毛糸を玉から少し出すと、動かしやすくなるよ。','輪が小さくなりすぎたら、針の太いところに合わせて、少しゆるめよう。','針が通らないときは、糸を引く力を少し弱めて、輪をゆったり作ろう。','5目ごとに別の色の短い糸を通しておくと、数えなおしやすいよ。','糸を切る前に、おうちの人と動画を見て試そう。'][i]}</p></details>
- ${saveBtn(i===2?'目数を記録':'できた！')}
- ${i===2?'<div class="center"><button data-act="zero" class="ghost">カウンターを0にもどす</button></div>':''}</section>`
+ const l=lessons[i],j=SK[i][2].indexOf(n),last=step===l.length-1
+ return `${btn('‹ カードにもどる','grade/'+j,'ghost')}
+ <section class="box lesson"><h1>${childText(taskLabel(i,n))}</h1>
+ <div class="step-progress" aria-label="手順 ${step+1} / ${l.length}"><span>${step+1} / ${l.length}</span><div class="track">${l.map((_,k)=>'<i class="'+(k<step?'hit':k===step?'current':'')+'"></i>').join('')}</div></div>
+ <h2 class="step-instruction" tabindex="-1">${childText(l[step])}</h2>
+ ${i===2?counter(3,n):''}
+ <div class="step-nav"><button class="outline" data-step="-1" ${step===0?'disabled':''}>‹ もどる</button>${last?'':'<button class="cta" data-step="1">つぎ ›</button>'}</div>
+ ${last?saveBtn():''}
+ <a class="outline lesson-video" href="https://www.youtube.com/watch?v=${videos[i][1]}" target="_blank" rel="noopener noreferrer">${ic('video')} <span>${childText("動画を見る")}<small> ${videos[i][2]}</small></span> ${ic('link')}</a>
+ <details><summary>こまったとき</summary><p>${childText(hints[i])}</p></details>
+ <small class="safety">${childText(safety)}</small>
+ ${i===2?'<div class="center"><button data-act="zero" class="ghost">目の数を0にもどす</button></div>':''}</section>`
 }
 function work(i){
- let [name,sub,len,fit,finish]=projects[i]
+ let [name,sub,len,fit]=projects[i]
  return `${btn('‹ 作品をえらぶ','works','ghost')}<section class="box">${photo(i,'cover')}<h2>${name}</h2><p>毛糸・かぎ針・はさみ・とじ針${i===0?'・本':''}を用意しよう。針とはさみはおうちの人と使ってね。</p>
- <details><summary>① はじめの輪を作る</summary>${list(lessons[1].slice(0,3))}${video(1)}</details>
- <h3 style="margin-top:20px">② くさり編みを続けよう</h3><p>${len}</p>${video(2)}${counter(i)}<p>${fit}</p>
- <h3>③ 仕上げよう</h3>${list([lessons[4][1],lessons[4][2],'とじ針で両はしの糸をくさりの裏に何目かくぐらせ、少し折り返してから余りを切ろう。',finish])}${video(4)}${external}
+ <details><summary>① はじめの輪を作る</summary>${list(lessons[1])}${video(1)}</details>
+ <h3 style="margin-top:20px">② くさり編みを続けよう</h3><p>${childText(len)}</p>${video(2)}${counter(i)}<p>${childText(fit)}</p>
+ <h3>③ 仕上げよう</h3>${list([...finishSteps,...workSteps[i]])}${video(4)}${external}
  ${saveBtn('作品ができた！')}<div class="center"><button class="ghost" data-act="zero">カウンターを0にもどす</button></div></section>`
 }
 function log(){
  const ds=days(p()),history=ordered(p()).reverse()
- return `<h1>わたしのきろく</h1><div class="box"><h2>${ic('log')}練習した日　${ds.length}日</h2><p>最長 ${longest(p())}日連続　・　くさり編みのベスト ${best(p(),2)||0}目</p><div class="stamps">${ds.length?ds.slice(-14).map(d=>'<span>'+ic('flower')+' '+d.slice(5).replace('-','/')+'</span>').join(''):'練習を記録すると、ここにお花が咲くよ。'}</div></div>
- <h2>これまでの練習</h2>${history.length?history.map((r,i)=>`<div class="between item"><span>${r.skill===5?projects[r.project]?.[0]||'作品づくり':SK[r.skill][0]}<small style="display:block">${r.date}　${r.type==='practice'?'練習したよ':r.skill===2?r.value+'目':'できた！'}</small></span><button data-remove="${i}" class="ghost">取り消す</button></div>`).join(''):btn('はじめてのレッスンへ',next(),'ghost')}`
+ return `<h1>わたしのきろく</h1><div class="box"><h2>${ic('log')}れんしゅうした日　${ds.length}日</h2><p>一番長く ${longest(p())}日つづけた　・　くさりあみのベスト ${best(p(),2)||0}目</p><div class="stamps">${ds.length?ds.slice(-14).map(d=>'<span>'+ic('flower')+' '+d.slice(5).replace('-','/')+'</span>').join(''):'れんしゅうを記録すると、ここにお花がさくよ。'}</div></div>
+ <h2>これまでのれんしゅう</h2>${history.length?history.map((r,i)=>`<div class="between item"><span>${r.skill===5?projects[r.project]?.[0]||'作品づくり':skillNames[r.skill]}<small style="display:block">${r.date}　${r.type==='practice'?'れんしゅうしたよ':r.skill===2?r.value+'目':'できた！'}</small></span><button data-remove="${i}" class="ghost">取り消す</button></div>`).join(''):btn('はじめてのレッスンへ',next(),'ghost')}`
 }
-let page='home',i=0,n=0,message='',busy=false
+let page='home',i=0,n=0,step=0,message='',busy=false,shownStitchHint=false
 function render(){
  const menu=[['home','ホーム'],['rank','チャレンジカード'],['video','お手本動画'],['log','きろく']]
  const group=({grade:'rank',learn:'rank',work:'home',works:'home',success:'log'})[page]||page
  document.querySelector('nav').innerHTML=menu.map(([key,t])=>btn(ic(key)+t,key,key===group?'active':'')).join('')
  let views={home,rank,grade:()=>grade(i),learn:()=>learn(i,n),work:()=>work(i),log,
- works:()=>'<h1>作品をえらぼう</h1><p>くさり編みで作れるよ。完成したら1級の作品づくりにチェックがつくよ。</p>'+grid(),
+ works:()=>'<h1>作品をえらぼう</h1><p>くさりあみで作ろう。</p>'+grid(),
  video:()=>'<h1>お手本動画</h1><p>'+external+'</p>'+[5,0,1,2,3,4].map(video).join('')+'<p class="muted">クロバーの道具・持ち方・作り目は、シュシュの動画の一部だよ。見たいところだけまねしてね。</p>'+btn('練習してみる',next()),
- success:()=>`<div class="box center">${photo(-1,'reward')}<h1>${message}</h1><p>練習スタンプ　${days(p()).length}日目</p><div class="actions">${btn(level()===5?'作品をえらぶ':'次の課題へ',next())}${btn('カードを見る','rank','outline')}</div>${level()?btn(RANK[level()-1]+'の認定証を見る','grade/'+(level()-1),'ghost'):''}</div>`}
+ success:()=>`<div class="box center">${photo(-1,'reward')}<h1>${message}</h1><p>れんしゅうスタンプ　${days(p()).length}日目</p><div class="actions">${btn(level()===5?'作品をえらぶ':'次の課題へ',next())}${btn('カードを見る','rank','outline')}</div>${level()?btn(RANK[level()-1]+'の認定証を見る','grade/'+(level()-1),'ghost'):''}</div>`}
  main.innerHTML=page==='home'?home():'<div class="narrow">'+views[page]()+'</div>'
  showStatus()
 }
-function go(path){const parts=path.split('/');page=parts[0];i=Number(parts[1]||0);n=Number(parts[2]||0);render();window.scrollTo(0,0);main.focus({preventScroll:true})}
+function maybeShowStitchHint(before,after){
+ if(before===0&&after===1&&!shownStitchHint){
+  shownStitchHint=true
+  document.querySelector('#stitch-hint').showModal()
+ }
+}
+function go(path){const parts=path.split('/');page=parts[0];i=Number(parts[1]||0);n=Number(parts[2]||0);step=0;render();window.scrollTo(0,0);main.focus({preventScroll:true})}
 const hasRaw=()=>!engine.data&&typeof engine.raw==='string'
 function showStatus(note=''){
  warn.textContent=note||engine.reason
@@ -215,7 +252,9 @@ window.addEventListener('storage',event=>{
 })
 document.addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el||busy)return
- const {go:path,act,remove}=el.dataset
+ const {go:path,act,remove,step:direction}=el.dataset
+ if(direction&&page==='learn'){step=Math.max(0,Math.min(lessons[i].length-1,step+Number(direction)));render();main.querySelector('.step-instruction').focus({preventScroll:true});return}
+ if(act==='close-hint'){document.querySelector('#stitch-hint').close();return}
  if(path)return go(path)
  if(act==='print')return window.print()
  busy=true
@@ -231,8 +270,9 @@ document.addEventListener('click',async e=>{
   return
  }
  if(act==='retry'){
+  const firstCount=engine.pending&&!engine.pending.restore&&[0,1,2,3].some(k=>saved(k)===0&&profile(engine.pending.next).counts?.[k]===1)
   const result=await engine.retry()
-  if(result.ok){render();showStatus('保存できたよ。')}
+  if(result.ok){render();showStatus('保存できたよ。');if(firstCount)maybeShowStitchHint(0,1)}
   else problem(result.message)
   return
  }
@@ -245,7 +285,14 @@ document.addEventListener('click',async e=>{
  if(['plus','minus','zero'].includes(act)){
   if(act==='zero'&&count&&!confirm('数えている目を0にもどす？ 保存したベストは残るよ。'))return
   let num=act==='zero'?0:Math.min(9999,Math.max(0,count+(act==='plus'?1:-1)))
-  if(await update(q=>{q.counts??={};q.counts[k]=num}))document.querySelector('output').textContent=num+' 目'
+  if(await update(q=>{q.counts??={};q.counts[k]=num})){
+   const counterEl=main.querySelector('.counter')
+   counterEl.querySelector('output').textContent=num+' 目'
+   counterEl.querySelector('.chain-window').outerHTML=chain(num,num>count)
+   const goal=page==='learn'?n:0
+   counterEl.querySelector('b').textContent='あんだ目の数'+(goal?'　目あて '+goal+'目（あと '+Math.max(0,goal-num)+'目）':'')
+   maybeShowStitchHint(count,num)
+  }
   return
  }
  const practice=act==='practice',old=level(),skill=workMode?5:i
@@ -256,7 +303,7 @@ document.addEventListener('click',async e=>{
   record(skill,value,workMode?{project:i}:{})
   if(workMode&&!practice&&count)record(2,count)
  })){
- message=level()>old?RANK[level()-1]+' 合格！':practice?'練習を記録したよ！':skill===2?count+'目、編めたね！':'できたね！'
+ message=level()>old?RANK[level()-1]+' 合格！':practice?'れんしゅうを記録したよ！':skill===2?count+'目、編めたね！':'できたね！'
  go('success')
  }
  }finally{busy=false}

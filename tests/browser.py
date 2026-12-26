@@ -8,6 +8,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+def dismiss_stitch_hint(page):
+    hint = page.locator('#stitch-hint')
+    hint.wait_for()
+    assert 'このV1こが「1目（ひとめ）」' in hint.inner_text()
+    hint.locator('[data-act=close-hint]').click()
+    assert not hint.is_visible()
+
 def run(browser, width):
     context = browser.new_context(viewport={'width': width, 'height': 844})
     page = context.new_page()
@@ -25,6 +32,7 @@ def run(browser, width):
     work()
     act('plus')
     page.wait_for_function("document.querySelector('output').textContent.includes('1')")
+    dismiss_stitch_hint(page)
     page.evaluate("()=>{window.write=Storage.prototype.setItem; Storage.prototype.setItem=()=>{throw Error('quota')}}")
     act('plus')
     page.locator('[data-act=retry]').wait_for()
@@ -75,6 +83,7 @@ def check_exports(browser):
     page.locator('.grid button').first.click()
     page.locator('[data-act=plus]').click()
     page.wait_for_function("document.querySelector('output').textContent.includes('1')")
+    dismiss_stitch_hint(page)
     def stored():
         return page.evaluate('(key)=>localStorage.getItem(key)', KEY)
     original = stored()
@@ -144,6 +153,7 @@ def recovery(browser):
     assert warned() and stored() is None
     page.evaluate('window.releaseLock()')
     page.wait_for_function("document.querySelector('output').textContent.includes('1')")
+    dismiss_stitch_hint(page)
     assert not warned()
     page.locator('[data-act=save]').click()
     page.locator('.reward').wait_for()
@@ -239,12 +249,239 @@ def rollback_choices(browser):
     context.close()
     print('PASS unique rollback list, dates and fullwidth choice')
 
+
+def play_phase2(browser, width):
+    context = browser.new_context(viewport={'width': width, 'height': 844}, reduced_motion='reduce')
+    page = context.new_page()
+    page.set_default_timeout(10000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(url)
+    def click(selector):
+        page.locator(selector).click()
+    def no_overflow():
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.body.scrollWidth<=innerWidth')
+    def count(n):
+        page.wait_for_function("(n)=>document.querySelector('output').textContent===n+' 目'", arg=n)
+        assert page.locator('.chain-stitch').count() == min(n,30)
+        assert page.locator('.chain-window').get_attribute('data-total') == str(n)
+        assert page.locator('.chain-stitch').evaluate_all('(els)=>els.map(e=>+e.dataset.number)') == list(range(max(1,n-29),n+1))
+        assert page.locator('.tenth').evaluate_all('(els)=>els.map(e=>+e.dataset.number)') == [v for v in range(max(1,n-29),n+1) if v%10==0]
+        assert page.locator('output').get_attribute('aria-live') == 'polite'
+        no_overflow()
+    def record_buttons(visible, label=None):
+        for act in ('save','practice'):
+            assert page.locator(f'[data-act={act}]').count()==int(visible)
+            if visible:
+                assert page.locator(f'[data-act={act}]').is_visible()
+        if visible and label:
+            assert page.locator('[data-act=save]').evaluate("""el=>{
+              const c=el.cloneNode(true);c.querySelectorAll('rt').forEach(r=>r.remove());return c.textContent.trim()
+            }""")==label
+    def finish():
+        while page.locator('[data-step="1"]').count():
+            record_buttons(False)  # New lesson, before final step and no target reached.
+            assert page.locator('.step-instruction').count()==1
+            click('[data-step="1"]')
+        record_buttons(True,'できた！')  # (a) final step
+        click('[data-act=save]')
+        page.locator('.reward').wait_for()
+        click('nav [data-go=home]')
+    def screenshot(name):
+        Path('screenshots').mkdir(exist_ok=True)
+        page.screenshot(path=f'screenshots/{name}-{width}.png', full_page=True, animations='disabled')
+    start=page.locator('.play-start')
+    assert 'いっしょに' in start.inner_text()
+    assert page.locator('.play-hero button').count()==1
+    assert page.locator('.play-hero p').count()==0
+    assert page.locator('.hero-chain span').first.evaluate('(e)=>getComputedStyle(e).animationName')=='none'
+    assert page.locator('.hero-chain span').evaluate_all('els=>els.slice(1).every((e,i)=>e.getBoundingClientRect().left-els[i].getBoundingClientRect().right>=5)')
+    no_overflow()
+    screenshot('home')
+    click('.play-start')
+    assert page.locator('.step-instruction').count()==1
+    assert page.locator('[data-step="-1"]').is_disabled()
+    first=page.locator('.step-instruction').inner_text()
+    click('[data-step="1"]')
+    assert page.locator('.step-instruction').inner_text()!=first
+    click('[data-step="-1"]')
+    assert page.locator('.step-instruction').inner_text()==first
+    assert page.locator('.lesson-video').get_attribute('href').startswith('https://www.youtube.com/')
+    assert page.locator('.lesson .video-note').evaluate("""el=>{const c=el.cloneNode(true);c.querySelectorAll('rt').forEach(r=>r.remove());return c.textContent}""")=='おうちの人と見てね。YouTubeが別のタブで開くよ。'
+    assert page.locator('.lesson-video').get_attribute('target')=='_blank'
+    finish()
+    # (b) a previous completed lesson can be recorded at the first and middle steps.
+    click('nav [data-go=rank]')
+    click('[data-go="grade/0"]')
+    click('[data-go="learn/0/1"]')
+    record_buttons(True,'できた！')
+    click('[data-step="1"]')
+    record_buttons(True,'できた！')
+    click('nav [data-go=home]')
+    assert 'つづきから' in start.inner_text()
+    click('.play-start')
+    finish()
+    click('.play-start')
+    count(0)
+    record_buttons(False)
+    click('[data-act=minus]')
+    count(0)
+    click('[data-act=plus]')
+    count(1)
+    dismiss_stitch_hint(page)
+    assert page.locator('.chain-stitch.newest').evaluate('(e)=>getComputedStyle(e).animationName')=='none'
+    click('[data-step="1"]')
+    count(1)
+    click('[data-step="-1"]')
+    count(1)
+    for n in range(2,11):
+        click('[data-act=plus]')
+        count(n)
+        record_buttons(n>=5,'できた！' if n>=5 else None)
+        if n==5:
+            assert 'たっせい！' in page.locator('.counter b').inner_text()
+            assert 'あと 0目' not in page.locator('.counter b').inner_text()
+            # (c) plus and minus change visibility immediately at the target.
+            click('[data-act=minus]')
+            count(4)
+            record_buttons(False)
+            assert 'あと 1目' in page.locator('.counter b').inner_text()
+            click('[data-act=plus]')
+            count(5)
+            record_buttons(True,'できた！')
+    assert page.locator('.chain-mark').inner_text()=='10'
+    click('[data-act=minus]')
+    count(9)
+    click('[data-act=plus]')
+    count(10)
+    screenshot('lesson')
+    # An unfinished chain may be recorded on its final step, including before the goal.
+    while page.locator('[data-step="1"]').count():
+        click('[data-step="1"]')
+    for n in range(9,3,-1):
+        click('[data-act=minus]')
+        count(n)
+    record_buttons(True,'目数を記録')
+    click('[data-step="-1"]')
+    record_buttons(False)
+    click('[data-step="1"]')
+    record_buttons(True,'目数を記録')
+    click('[data-act=practice]')
+    page.locator('.reward').wait_for()
+    # (b) even practice is prior experience; no target reached, but buttons remain.
+    click('nav [data-go=home]')
+    click('.play-start')
+    count(4)
+    record_buttons(True,'目数を記録')
+    click('[data-act=plus]')
+    count(5)
+    record_buttons(True,'できた！')
+    click('[data-act=minus]')
+    count(4)
+    record_buttons(True,'目数を記録')
+    # Each of the three existing project counters is independent and uses the same renderer.
+    for i in range(3):
+        click('nav [data-go=home]')
+        click(f'.grid [data-go="work/{i}"]')
+        count(0)
+        click('[data-act=plus]')
+        count(1)
+        assert not page.locator('#stitch-hint').is_visible()
+        click('[data-act=minus]')
+        count(0)
+    # Seed only existing fields in the disposable context, then check the actual reloaded UI.
+    page.evaluate("""key=>{const data=JSON.parse(localStorage.getItem(key));
+      data.profiles[0].counts['3']=9999;localStorage.setItem(key,JSON.stringify(data))}""",KEY)
+    page.reload()
+    click('.play-start')
+    count(9999)
+    assert page.locator('.chain-ellipsis').is_visible()
+    click('[data-act=plus]')
+    count(9999)
+    click('[data-act=minus]')
+    count(9998)
+    click('[data-step="1"]')
+    count(9998)
+    assert not errors, errors
+    context.close()
+    print('PASS Phase 2-A chain, steps, projects, reduced motion and viewport',width)
+
+
+# Grade 1–3 characters (Japanese elementary school curriculum).
+EARLY_KANJI = set(
+    '一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六'
+    '引羽雲園遠何科夏家歌画回会海絵外角楽活間丸岩顔汽記帰弓牛魚京強教近兄形計元言原戸古午後語工公広交光考行高黄合谷国黒今才細作算止市矢姉思紙寺自時室社弱首秋週春書少場色食心新親図数西声星晴切雪船線前組走多太体台地池知茶昼長鳥朝直通弟店点電刀冬当東答頭同道読内南肉馬売買麦半番父風分聞米歩母方北毎妹万明鳴毛門夜野友用曜来里理話'
+    '悪安暗医委意育員院飲運泳駅央横屋温化荷界開階寒感漢館岸起期客究急級宮球去橋業曲局銀区苦具君係軽血決研県庫湖向幸港号根祭皿仕死使始指歯詩次事持式実写者主守取酒受州拾終習集住重宿所暑助昭消商章勝乗植申身神真深進世整昔全相送想息速族他打対待代第題炭短談着注柱丁帳調追定庭笛鉄転都度投豆島湯登等動童農波配倍箱畑発反坂板皮悲美鼻筆氷表秒病品負部服福物平返勉放味命面問役薬由油有遊予羊洋葉陽様落流旅両緑礼列練路和'
+)
+def check_readings(browser,width):
+    context=browser.new_context(viewport={'width':width,'height':844})
+    page=context.new_page()
+    page.goto(url)
+    def audit():
+        # Include text in closed help/details as well, but not ruby readings, certificates,
+        # or the separately preserved storage warning/adult area.
+        plain=page.evaluate("""()=>{
+          return [...document.querySelectorAll('nav,main')].map(el=>{
+            const c=el.cloneNode(true);
+            c.querySelectorAll('ruby,.certificate,svg').forEach(n=>n.remove());
+            return c.textContent
+          }).join(' ')
+        }""")
+        unknown=set(re.findall(r'[一-龯]',plain))-EARLY_KANJI
+        assert not unknown, (width,unknown,plain)
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.body.scrollWidth<=innerWidth')
+    def click(s): page.locator(s).first.click()
+    audit()
+    click('nav [data-go=log]')
+    audit()
+    click('nav [data-go=video]')
+    audit()
+    for j in range(5):
+        click('nav [data-go=rank]')
+        audit()
+        click(f'[data-go="grade/{j}"]')
+        audit()
+        paths=page.locator('main [data-go^="learn/"]').evaluate_all('els=>els.map(e=>e.dataset.go)')
+        for path in paths:
+            click(f'[data-go="{path}"]')
+            audit()
+            while page.locator('[data-step="1"]').count():
+                click('[data-step="1"]')
+                audit()
+            click('nav [data-go=rank]')
+            click(f'[data-go="grade/{j}"]')
+    for i in range(3):
+        click('nav [data-go=home]')
+        click(f'.grid [data-go="work/{i}"]')
+        page.locator('main details summary').click()
+        audit()
+    # Populated rank, certificates, completed project cards and history.
+    page.evaluate("""async()=>{const m=await import('./core.js');const s=m.fresh();
+      for(let skill=0;skill<6;skill++)m.addRecord(s,s.active,m.makeRecord({skill,value:skill===2?20:1,type:'count',date:m.today(),...(skill===5?{project:0}:{})}));
+      localStorage.setItem(m.KEY,JSON.stringify(s))}""")
+    page.reload()
+    audit()
+    click('nav [data-go=rank]')
+    audit()
+    click('[data-go="grade/4"]')
+    audit()
+    assert page.locator('.certificate').is_visible()
+    assert page.locator('.certificate ruby').count()==0
+    click('[data-go=works]')
+    audit()
+    click('nav [data-go=log]')
+    audit()
+    context.close()
+    print('PASS child-screen reading aids',width)
+
 with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_playwright() as pw:
     url = f'http://127.0.0.1:{server.server_port}/'
     threading.Thread(target=server.serve_forever,daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'))
     for width in [390,768]:
         run(browser,width)
+        play_phase2(browser,width)
+        check_readings(browser,width)
     check_exports(browser)
     recovery(browser)
     rollback_choices(browser)

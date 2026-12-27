@@ -199,9 +199,8 @@ function tableView(plan) {
   const rows = tensTable(plan.target,plan.sample)
   return `<h3 tabindex="-1">10目ずつの表</h3>
     <p>わたしのよそう　${plan.guess}目</p>
-    <div class="aim"><strong>目あての長さ　${formatLength(plan.target)}</strong>
-      表のどのあたりかな？</div>
-    <p>どの長さの 間にあるかな？<br>近いと思う 長さをおそう。</p>
+    <div class="aim"><strong>目あての長さ　${formatLength(plan.target)}</strong></div>
+    <p>どの長さの 間かな？<br>近いと思う 長さをおそう。</p>
     <table><thead><tr><th scope="col">目の数</th><th scope="col">くさりの長さ</th></tr></thead>
     <tbody>${rows.map(({stitches,mm},index) =>
       (index && stitches > rows[index-1].stitches+10 ? '<tr><td colspan="2">…</td></tr>' : '') +
@@ -229,7 +228,7 @@ function goalView(project, plan, count) {
 function fitText(project, plan, count) {
   if (count < plan.goal) return '上の ＋ で つづきをあもう。'
   return childText(['本に当てて、上下から少し出るかな？','糸を切る前に、ちょうむすびをためそう。','おうちの人と手首に合わせよう。指が2本入るかな？'][project] +
-    ' 長さを見て、目の数をかえていいよ。')
+    ' 短かったら、もう少しあもう。')
 }
 function lengthView(project, count, mode) {
   const plan = planFor(project)
@@ -338,7 +337,7 @@ function work(i){
  <details><summary>${childText("① はじめの輪を作る")}</summary>${list(lessons[1])}${video(1)}</details>
  <h3 style="margin-top:20px">${childText("② くさり編みを続けよう")}</h3><p>${childText(len)}</p>${video(2)}${counter(i,planFor(i).goal)}
  <form class="length-plan" aria-label="長さと目の数" autocomplete="off">${lengthView(i,saved(i))}</form>
- <p>${childText(fit)}</p>
+ <p class="fit-tip${i===0?" book-tip":""}">${childText(fit)}</p>
  <h3>${childText("③ 仕上げよう")}</h3>${list([...finishSteps,...workSteps[i]])}${video(4)}${external}
  ${saveBtn('作品ができた！')}<div class="center"><button class="ghost" data-act="zero">カウンターを0にもどす</button></div></section>`
 }

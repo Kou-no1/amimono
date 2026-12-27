@@ -603,6 +603,7 @@ def project_length(browser, width):
         page.wait_for_function('(n)=>document.querySelector("output").textContent===n+" 目"',arg=n)
     assert '本に当てて' in page.locator('.fit[role=status]').inner_text()
     assert 'たっせい' in page.locator('.counter-goal').inner_text()
+    assert not page.locator('.fit-tip').is_visible()
     audit('fit','.counter')
     page.locator('[data-act=minus]').click()
     page.locator('.counter-goal').filter(has_text='あと 1目').wait_for()

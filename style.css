@@ -146,3 +146,61 @@ rt{font-size:.55em;font-weight:600;letter-spacing:0}
 
 .counter b{display:flex;flex-wrap:wrap;justify-content:center;gap:0 .65em}
 .counter-goal{white-space:nowrap}
+
+/* The measurement activity sits directly below the existing project counter. */
+.length-plan,.counter { scroll-margin-top:16px }
+.length-plan {
+  background:#f3f9f4; border:1px solid #d1e7d6; border-radius:18px;
+  color:#345746; text-align:center; padding:18px 12px; margin:12px 0;
+}
+.length-plan h3 {font-size:20px; outline:none; text-wrap:balance}
+.length-plan .first-ten {font-weight:700;text-wrap:balance}
+.length-plan p {margin:10px auto; text-wrap:pretty}
+.length-plan small {display:block;color:#4c6354;margin-top:10px}
+.length-plan fieldset {border:none; padding:0; margin:12px auto;min-inline-size:0}
+.length-plan legend {margin:auto;font-weight:bold;padding:0 0 4px}
+.length-plan label {display:inline-flex;gap:6px;align-items:center;margin:3px}
+.length-plan input {
+  width:4.1em; min-height:46px; border:1px solid #83ac94; background:white;
+  border-radius:12px; color:var(--ink); line-height:1.4;
+  font-family:inherit; font-size:19px; font-weight:700; text-align:center;
+}
+.length-plan input:focus-visible {outline:3px solid #805399;outline-offset:2px}
+.length-plan input[aria-invalid]{border:2px solid #ab244d}
+#length-error {color:#9f2147;font-weight:700}
+.length-plan .guess {display:flex;justify-content:center;flex-wrap:wrap;margin:16px auto}
+.length-plan .cta {display:flex;margin:16px auto 6px;padding-inline:18px}
+.length-plan .ghost {color:#95334f;padding:9px 12px;margin-top:6px}
+.length-plan .aim,.fit {
+  background:#fff;border-radius:12px;max-width:25rem;padding:10px;
+  margin:12px auto;text-wrap:pretty
+}
+.aim strong {display:block;font-size:18px}
+.length-plan table {
+  margin:auto;width:min(100%,22rem);border-collapse:collapse;background:white;
+  border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums
+}
+.length-plan th,.length-plan td {padding:4px; border-bottom:1px solid #deebe3}
+.length-plan thead {background:#dcefe1}
+.length-plan td button {
+  color:#9d3152; min-height:44px;width:100%;border:1px solid #e8b8c8;
+  border-radius:10px; background:#fff7fa
+}
+.length-plan td button[aria-pressed=true] {color:white;background:#ab375c}
+.length-plan tr.near th {background:#ffe3a3;color:#724511;border-inline-start:4px solid #ac661a}
+.comparison:not(:empty){font-weight:700;margin-top:14px}
+.measure-art {
+  width:min(100%,260px);margin:14px auto 0;background:#fffcf7;
+  border-radius:12px;padding:12px 20px;box-shadow:inset 0 0 0 1px #eadfce
+}
+.measure-art div:first-child {
+  display:flex;justify-content:space-around;align-items:center;
+  border-inline:2px dotted #916333; padding-block:4px
+}
+.measure-art i {font:900 20px/1 system-ui,sans-serif;color:#b33d65}
+.ruler {
+  margin-inline:-9px;padding:13px 0 0 6px;text-align:left;border-radius:4px;
+  background:repeating-linear-gradient(90deg,#986832 0 1px,transparent 1px 10%) 9px 0 / calc(100% - 18px) 12px no-repeat,
+    repeating-linear-gradient(90deg,#ad7535 0 1px,transparent 1px 2%) 9px 0 / calc(100% - 18px) 6px no-repeat,#ffe1a0;
+  color:#65441f;font:bold 13px/1.3 system-ui,sans-serif
+}

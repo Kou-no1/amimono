@@ -474,6 +474,176 @@ def check_readings(browser,width):
     context.close()
     print('PASS child-screen reading aids',width)
 
+def project_length(browser, width):
+    context = browser.new_context(viewport={'width':width, 'height':844}, reduced_motion='reduce')
+    page = context.new_page()
+    page.set_default_timeout(10000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('dialog', lambda d: d.accept())
+    page.goto(url)
+    page.evaluate("""async()=>{
+      const m=await import('./core.js'), s=m.fresh()
+      m.profile(s).counts={0:9,1:11,2:10,3:20}
+      m.addRecord(s,s.active,m.makeRecord({skill:2,value:20,type:'count',date:m.today()}))
+      localStorage.setItem(m.KEY,JSON.stringify(s))
+    }""")
+    page.reload()
+    def work(i):
+        page.locator('nav [data-go=home]').click()
+        page.locator(f'.grid [data-go="work/{i}"]').click()
+        assert page.locator('.counter').count()==1
+    def submit():
+        page.locator('.length-plan [type=submit]').click()
+    def fill(name, value):
+        page.locator(f'[name="{name}"]').fill(value)
+    def stored():
+        return page.evaluate('JSON.stringify(localStorage)')
+    def audit(photo=None, anchor='.length-plan'):
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.body.scrollWidth<=innerWidth')
+        plain = page.locator('.length-plan').evaluate("""el=>{
+          const s=el.cloneNode(true);s.querySelectorAll('ruby').forEach(e=>e.remove());return s.textContent
+        }""")
+        assert not set(re.findall(r'[一-龯]',plain))-EARLY_KANJI, plain
+        assert page.locator('.length-plan *').evaluate_all(
+            "els=>els.every(el=>getComputedStyle(el).animationName==='none')")
+        if photo:
+            Path('screenshots').mkdir(exist_ok=True)
+            page.locator(anchor).evaluate("el=>el.scrollIntoView({block:'start'})")
+            page.screenshot(path=f'screenshots/amimono-{photo}-{width}.png', animations='disabled')
+    def click(action):
+        page.locator(f'[data-length="{action}"]').click()
+    def goal(n):
+        assert f'目あて {n}目' in page.locator('.counter-goal').inner_text()
+    def predict(guess, expected, row, interval):
+        assert not page.locator('.length-plan table,.counter-goal').count()
+        fill('guess',guess)
+        submit()
+        assert not page.locator('.counter-goal').count()
+        assert not page.locator('[data-length=reveal]').is_visible()
+        assert '10目' in page.locator('tbody th').first.inner_text()
+        assert '20目' in page.locator('tbody th').nth(1).inner_text()
+        page.locator('[data-length=compare]').nth(row).click()
+        assert interval in page.locator('.comparison[role=status]').inner_text()
+        assert not page.locator('.counter-goal').count()
+        assert page.locator('tr.near').count()==(1 if expected==50 else 2)
+        audit('table' if expected==12 else None)
+        click('reveal')
+        goal(expected)
+        audit('goal' if expected==12 else None, '.counter')
+    work(0)
+    assert page.locator('.first-ten').is_visible()
+    page.locator('[data-act=plus]').click()
+    page.locator('[name=sampleCm]').wait_for()
+    assert page.locator('.measure-art[role=img]').get_attribute('aria-label')
+    assert page.get_by_role('textbox').count()==4
+    before=stored()
+    for value in ['', '0','-3','4.5','1000']:
+        fill('sampleCm',value)
+        submit()
+        assert page.locator('#length-error[role=alert]').is_visible()
+        audit()
+    fill('sampleCm','0')
+    fill('sampleMm','1')
+    fill('sizeCm','97')
+    submit()
+    assert '10000目' in page.locator('#length-error').inner_text()
+    assert not page.locator('.counter-goal').count()
+    fill('sampleCm','４')
+    fill('sampleMm','５')
+    fill('sizeCm','２')
+    fill('sizeMm','４')
+    assert not page.locator('#length-error,[aria-invalid=true]').count()
+    audit('measure')
+    submit()
+    assert '5cm 4mm' in page.locator('.aim').inner_text()
+    for value in ['', '0', '-1', '3.5', '10000']:
+        fill('guess',value)
+        submit()
+        assert page.locator('#length-error').is_visible()
+        assert not page.locator('.length-plan table').count()
+    predict('１５',12,2,'10目と 20目')
+    assert 'あと 2目' in page.locator('.counter-goal').inner_text()
+    assert stored()==before
+    work(1)
+    assert not page.locator('.counter-goal').count()
+    assert page.get_by_role('textbox').count()==2
+    fill('sampleCm','7')
+    submit()
+    assert '35cm' in page.locator('.aim').inner_text()
+    predict('50',50,0,'50目と 同じ')
+    work(2)
+    assert 'ものさしに当てよう' in page.locator('.length-plan').inner_text()
+    fill('sampleCm','5')
+    fill('sizeCm','14')
+    submit()
+    assert '34cm' in page.locator('.aim').inner_text()
+    predict('６０',68,1,'60目と 70目')
+    assert stored()==before
+    page.reload()
+    for project,expected in [(2,68),(1,50),(0,12)]:
+        work(project)
+        goal(expected)
+    assert '15目' in page.locator('.length-plan').inner_text()
+    click('measure')
+    assert page.locator('[name=sampleMm]').input_value()=='5'
+    assert page.locator('[name=sizeMm]').input_value()=='4'
+    submit()
+    assert not page.locator('.counter-goal').count()
+    predict('15',12,1,'10目と 20目')
+    assert stored()==before
+    page.locator('footer summary').click()
+    with page.expect_download() as ev:
+        page.locator('footer [data-act=export]').click()
+    assert json.loads(ev.value.path().read_bytes())=={'app':KEY,'data':json.loads(json.loads(before)[KEY])}
+    assert stored()==before
+    assert page.locator('output').inner_text()=='10 目'
+    for n in [11,12]:
+        page.locator('[data-act=plus]').click()
+        page.wait_for_function('(n)=>document.querySelector("output").textContent===n+" 目"',arg=n)
+    assert '本に当てて' in page.locator('.fit[role=status]').inner_text()
+    assert 'たっせい' in page.locator('.counter-goal').inner_text()
+    audit('fit','.counter')
+    page.locator('[data-act=minus]').click()
+    page.locator('.counter-goal').filter(has_text='あと 1目').wait_for()
+    assert 'つづき' in page.locator('.fit').inner_text()
+    page.locator('[data-act=save]').click()
+    page.locator('.reward').wait_for()
+    records=json.loads(json.loads(stored())[KEY])['profiles'][0]['records']
+    assert [(r['skill'],r['value']) for r in records]==[(2,20),(5,1),(2,11)]
+    assert not errors,errors
+    context.close()
+    print('PASS Phase 2-B three projects, predictions, counter, session and storage',width)
+
+def session_fallback(browser):
+    context=browser.new_context(viewport={'width':390,'height':844})
+    context.add_init_script("""Object.defineProperty(window,'sessionStorage',{get(){throw Error('blocked')}})""")
+    page=context.new_page()
+    page.goto(url)
+    page.evaluate("""async()=>{
+      const m=await import('./core.js'),s=m.fresh()
+      m.profile(s).counts={1:10}
+      localStorage.setItem(m.KEY,JSON.stringify(s))
+    }""")
+    page.reload()
+    before=page.evaluate('JSON.stringify(localStorage)')
+    page.locator('[data-go="work/1"]').click()
+    page.locator('[name=sampleCm]').fill('7')
+    page.locator('.length-plan [type=submit]').click()
+    page.locator('[name=guess]').fill('40')
+    page.locator('.length-plan [type=submit]').click()
+    page.locator('[data-length=compare]').first.click()
+    page.locator('[data-length=reveal]').click()
+    assert '50目' in page.locator('.counter-goal').inner_text()
+    page.reload()
+    page.locator('[data-go="work/1"]').click()
+    assert page.locator('[name=sampleCm]').input_value()==''
+    assert page.evaluate('JSON.stringify(localStorage)')==before
+    context.close()
+    print('PASS Phase 2-B sessionStorage unavailable')
+
+
+
 with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_playwright() as pw:
     url = f'http://127.0.0.1:{server.server_port}/'
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -482,6 +652,8 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_p
         run(browser,width)
         play_phase2(browser,width)
         check_readings(browser,width)
+        project_length(browser,width)
+    session_fallback(browser)
     check_exports(browser)
     recovery(browser)
     rollback_choices(browser)

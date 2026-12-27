@@ -1,3 +1,4 @@
+import {measurement, prediction, targetLength, stitchGoal, formatLength, tensTable, bounds} from './length.js'
 import {parse,distinctBackups,KEY as engineKey,backupText,readBackup,StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
 const icons={
 home:'<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/>',
@@ -44,6 +45,7 @@ const workSteps=[
 const goals=['はじめの輪を作ろう','くさり編みを5目','10目編んで数えよう','20目編んで糸をとめよう','好きな作品を完成させよう']
 // Only child-facing instructional text gets reading aids; the certificate stays unchanged.
 const readings={
+ '目安':'めやす',
  'かぎ針':'かぎばり','とじ針':'とじばり','編み':'あみ','編む':'あむ','編ん':'あん','編め':'あめ',
  '針先':'はりさき','針':'はり','輪':'わ','練習':'れんしゅう','記録':'きろく','課題':'かだい',
  '認定証':'にんていしょう','印刷':'いんさつ','作品':'さくひん','合格':'ごうかく','級':'きゅう',
@@ -106,7 +108,7 @@ function chain(count,animate=false){
  </div>`
 }
 const counterTitle=(count,goal)=>'<span>あんだ目の数</span>'+(goal?'<span class="counter-goal">目あて '+goal+'目（'+(count>=goal?'たっせい！':'あと '+(goal-count)+'目')+'）</span>':'')
-const counter=(id,n=0)=>`<div class="counter"><b>${counterTitle(saved(id),n)}</b><div class="row"><button class="round" aria-label="1目へらす" data-act="minus">−</button><output aria-live="polite" aria-atomic="true">${saved(id)} 目</output><button class="round" aria-label="1目ふやす" data-act="plus">＋</button></div>${chain(saved(id))}<small>1目あんだら ＋ をおそう。</small></div>`
+const counter=(id,n=0)=>`<div class="counter"><b${id===3?'':' aria-live="polite" aria-atomic="true"'}>${counterTitle(saved(id),n)}</b><div class="row"><button class="round" aria-label="1目へらす" data-act="minus">−</button><output aria-live="polite" aria-atomic="true">${saved(id)} 目</output><button class="round" aria-label="1目ふやす" data-act="plus">＋</button></div>${chain(saved(id))}<small>1目あんだら ＋ をおそう。</small></div>`
 const external='<small class="video-note">'+childText('おうちの人と見てね。YouTubeが別のタブで開くよ。')+'</small>'
 const list=items=>'<ol>'+items.map(s=>'<li>'+childText(s)+'</li>').join('')+'</ol>'
 const saveBtn=(name='できた！')=>`<div class="actions"><button class="cta" data-act="save">${ic('check')}<span>${childText(name)}</span></button><button class="outline" data-act="practice"><span>${childText("練習だけ記録")}</span></button></div>`
@@ -131,11 +133,212 @@ function learn(i,n){
  <small class="safety">${childText(safety)}</small>
  ${i===2?'<div class="center"><button data-act="zero" class="ghost">目の数を0にもどす</button></div>':''}</section>`
 }
+// A project's temporary estimate never enters the record or backup model.
+const lengthPlans = new Map()
+const lengthKey = project => 'amimono-length-' + project
+function planFor(project) {
+  if (lengthPlans.has(project)) return lengthPlans.get(project)
+  let plan = {}
+  try {
+    const data = JSON.parse(sessionStorage.getItem(lengthKey(project)))
+    // Only use validated numeric fields, and recompute derived values.
+    const target = targetLength(project, data?.size)
+    const goal = stitchGoal(target, data?.sample)
+    if (goal !== null) {
+      plan = {sample:data.sample, size:project===1 ? null : data.size, target}
+      if (Number.isInteger(data.guess) && prediction(data.guess)) {
+        plan.guess = data.guess
+        if (data.goal === goal) plan.goal = goal
+      }
+    }
+  } catch { /* Private browsing may block sessionStorage. */ }
+  lengthPlans.set(project, plan)
+  return plan
+}
+function setPlan(project, plan) {
+  lengthPlans.set(project, plan)
+  try {
+    if (plan.sample) sessionStorage.setItem(lengthKey(project), JSON.stringify(plan))
+    else sessionStorage.removeItem(lengthKey(project))
+  } catch { /* Keep the in-memory plan for this page. */ }
+}
+
+const lengthButton = (action,label,cls='outline') =>
+  `<button type="button" class="${cls}" data-length="${action}"><span>${childText(label)}</span></button>`
+function lengthFields(key, title, mm) {
+  return `<fieldset><legend>${childText(title)}</legend>
+    <label><input inputmode="numeric" name="${key}Cm" value="${mm ? Math.floor(mm/10) : ''}"> cm</label>
+    <label><input inputmode="numeric" name="${key}Mm" value="${mm ? mm%10 : ''}"> mm</label>
+  </fieldset>`
+}
+function measureForm(project, plan) {
+  return `<h3 tabindex="-1">10目の長さを はかろう</h3>
+    <div class="measure-art" role="img" aria-label="くさりを引っぱらずに置いて、はじめの10目をものさしの0からはかる図">
+      <div aria-hidden="true">${'<i>V</i>'.repeat(10)}</div>
+      <div class="ruler" aria-hidden="true">0</div>
+    </div>
+    <p>引っぱらずに おいてね。<br>はじめの10目を 0からはかろう。</p>
+    ${lengthFields('sample','10目の長さ',plan.sample)}
+    ${project===1 ? '' : project===0 ? lengthFields('size','本の高さ',plan.size)
+      : childText('<p>おうちの人と、手首に毛糸を<br>ゆったりと一周させよう。<br>その毛糸を ものさしに当てよう。</p>') +
+        lengthFields('size','手首に回した毛糸の長さ',plan.size)}
+    <small>たとえば、4.5cm は 4cm 5mm だよ。</small>
+    <button type="submit" class="cta">つぎへ ${ic('arrow')}</button>`
+}
+function guessForm(project, plan) {
+  const rule = project===1 ? 'リボンは 35cm くらい' :
+    (project===0 ? '本の高さ ' : '毛糸の長さ ') + formatLength(plan.size) + (project===0 ? ' ＋ 3cm' : ' ＋ 20cm')
+  return `<h3 tabindex="-1">何目あむか よそうしよう</h3>
+    <p>10目で ${formatLength(plan.sample)} だね。</p>
+    <div class="aim">${rule}<strong>目あての長さ　${formatLength(plan.target)}</strong></div>
+    <label class="guess">わたしのよそう <input name="guess" inputmode="numeric" value="${plan.guess || ''}"> 目</label>
+    <button type="submit" class="cta">10目ずつの表を見る</button>
+    ${lengthButton('measure','はかりなおす','ghost')}`
+}
+function tableView(plan) {
+  const rows = tensTable(plan.target,plan.sample)
+  return `<h3 tabindex="-1">10目ずつの表</h3>
+    <p>わたしのよそう　${plan.guess}目</p>
+    <div class="aim"><strong>目あての長さ　${formatLength(plan.target)}</strong>
+      表のどのあたりかな？</div>
+    <p>どの長さの 間にあるかな？<br>近いと思う 長さをおそう。</p>
+    <table><thead><tr><th scope="col">目の数</th><th scope="col">くさりの長さ</th></tr></thead>
+    <tbody>${rows.map(({stitches,mm},index) =>
+      (index && stitches > rows[index-1].stitches+10 ? '<tr><td colspan="2">…</td></tr>' : '') +
+      `<tr data-stitches="${stitches}"><th scope="row">${stitches}目</th><td><button type="button" data-length="compare" aria-pressed="false">${formatLength(mm)}</button></td></tr>`
+    ).join('')}</tbody></table>
+    <div class="comparison" role="status"></div>
+    <div hidden>${lengthButton('reveal','目安を見る','cta')}</div>
+    ${lengthButton('guess','よそうをかえる','ghost')}`
+}
+function intervalText(plan) {
+  const {target,sample} = plan
+  const {lower:below,upper} = bounds(target,sample)
+  if (below===upper) return '表の '+below+'目と 同じ長さだね。'
+  if (!below) return '10目より 短いね。'
+  return below+'目と '+upper+'目の 間だね。'
+}
+function goalView(project, plan, count) {
+  return `<h3 tabindex="-1">${childText('目安は だいたい '+plan.goal+'目')}</h3>
+    <p>わたしのよそう　${plan.guess}目<br>目あての長さ　${formatLength(plan.target)}</p>
+    <p>糸の太さや あむ力で<br>長さは かわるよ。</p>
+    <div class="fit" role="status">${fitText(project, plan, count)}</div>
+    ${lengthButton('table','表にもどる','ghost')}
+    ${lengthButton('measure','はかりなおす','ghost')}`
+}
+function fitText(project, plan, count) {
+  if (count < plan.goal) return '上の ＋ で つづきをあもう。'
+  return childText(['本に当てて、上下から少し出るかな？','糸を切る前に、ちょうむすびをためそう。','おうちの人と手首に合わせよう。指が2本入るかな？'][project] +
+    ' 長さを見て、目の数をかえていいよ。')
+}
+function lengthView(project, count, mode) {
+  const plan = planFor(project)
+  if (count < 10 && !plan.sample) return '<div class="first-ten">まずは10目。長さをはかってみよう。</div>'
+  if (mode==='measure' || !plan.sample) return measureForm(project,plan)
+  if (mode==='guess' || !plan.guess) return guessForm(project,plan)
+  if (mode==='table' || !plan.goal) return tableView(plan)
+  return goalView(project,plan,count)
+}
+
+function showLength(mode) {
+  const form = main.querySelector('.length-plan')
+  form.innerHTML = lengthView(i,saved(i),mode)
+  const title = form.querySelector('h3')
+  title?.focus({preventScroll:true})
+  const spot = planFor(i).goal && !mode ? main.querySelector('.counter') : form
+  spot.scrollIntoView({block:'start'})
+}
+function lengthError(form, field, message) {
+  const input = form.elements[field]
+  const error = document.createElement('p')
+  error.id = 'length-error'
+  error.role = 'alert'
+  error.textContent = message
+  input.setAttribute('aria-invalid','true')
+  input.setAttribute('aria-describedby',error.id)
+  form.querySelector('[type=submit]').before(error)
+  input.focus()
+}
+function clearLengthError(form) {
+  form.querySelector('#length-error')?.remove()
+  for (const input of form.querySelectorAll('[aria-invalid]')) {
+    input.removeAttribute('aria-invalid')
+    input.removeAttribute('aria-describedby')
+  }
+}
+main.addEventListener('input', event => {
+  if (event.target.form?.matches('.length-plan')) clearLengthError(event.target.form)
+})
+main.addEventListener('submit', event => {
+  const form = event.target
+  if (!form.matches('.length-plan')) return
+  event.preventDefault()
+  clearLengthError(form)
+  const value = name => form.elements[name].value
+  if (form.elements.guess) {
+    const guess = prediction(value('guess'))
+    if (!guess) return lengthError(form,'guess','1〜9999の数を入れてね。小数は使えないよ。')
+    const {sample,size,target} = planFor(i)
+    setPlan(i,{sample,size,target,guess})
+  } else {
+    const read = key => measurement(value(key+'Cm'),value(key+'Mm'))
+    const sample = read('sample'), size = i===1 ? null : read('size')
+    if (!sample || (i!==1 && !size)) {
+      const key = !sample ? 'sample' : 'size'
+      const mm = value(key+'Mm').normalize('NFKC').trim()
+      const field = key + (mm && !/^0*[0-9]$/.test(mm) ? 'Mm' : 'Cm')
+      return lengthError(form,field,'長さをたしかめよう。cmは0〜999、mmは0〜9で、合わせて1mmからだよ。')
+    }
+    const target = targetLength(i,size)
+    if (!stitchGoal(target,sample)) return lengthError(form,'sampleCm','10000目いじょうになるよ。入れた長さをたしかめよう。')
+    setPlan(i,{sample,size,target})
+  }
+  main.querySelector('.counter b').innerHTML = counterTitle(saved(i),0)
+  showLength()
+})
+function lengthAction(button) {
+  const action = button.dataset.length, plan = planFor(i)
+  if (action==='compare') {
+    const form = button.form
+    form.querySelectorAll('[aria-pressed]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)))
+    const {lower,upper} = bounds(plan.target,plan.sample)
+    for (const row of form.querySelectorAll('tbody tr[data-stitches]')) {
+      const stitches = Number(row.dataset.stitches)
+      row.classList.toggle('near',stitches===lower || stitches===upper)
+    }
+    form.querySelector('.comparison').textContent = intervalText(plan)
+    form.querySelector('[data-length=reveal]').parentElement.hidden = false
+    return
+  }
+  if (action==='reveal') {
+    const goal = stitchGoal(plan.target,plan.sample)
+    setPlan(i,{...plan,goal})
+    main.querySelector('.counter b').innerHTML = counterTitle(saved(i),goal)
+    showLength()
+    return
+  }
+  showLength(action)
+}
+function refreshLength(project, before, count, reset) {
+  const form = main.querySelector('.length-plan')
+  if (reset) setPlan(project,{})
+  const plan = planFor(project)
+  if (reset || (!plan.sample && (before<10)!==(count<10))) {
+    form.innerHTML = lengthView(project,count)
+  }
+  const fit = form.querySelector('.fit')
+  if (fit && (before<plan.goal)!==(count<plan.goal)) fit.innerHTML = fitText(project,plan,count)
+  return plan.goal || 0
+}
+
+
 function work(i){
  let [name,sub,len,fit]=projects[i]
  return `${btn(childText('‹ 作品をえらぶ'),'works','ghost')}<section class="box">${photo(i,'cover')}<h2>${name}</h2><p>${childText("毛糸・かぎ針・はさみ・とじ針"+(i===0?"・本":"")+"を用意しよう。針とはさみはおうちの人と使ってね。")}</p>
  <details><summary>${childText("① はじめの輪を作る")}</summary>${list(lessons[1])}${video(1)}</details>
- <h3 style="margin-top:20px">${childText("② くさり編みを続けよう")}</h3><p>${childText(len)}</p>${video(2)}${counter(i)}<p>${childText(fit)}</p>
+ <h3 style="margin-top:20px">${childText("② くさり編みを続けよう")}</h3><p>${childText(len)}</p>${video(2)}${counter(i,planFor(i).goal)}
+ <form class="length-plan" aria-label="長さと目の数" autocomplete="off">${lengthView(i,saved(i))}</form>
+ <p>${childText(fit)}</p>
  <h3>${childText("③ 仕上げよう")}</h3>${list([...finishSteps,...workSteps[i]])}${video(4)}${external}
  ${saveBtn('作品ができた！')}<div class="center"><button class="ghost" data-act="zero">カウンターを0にもどす</button></div></section>`
 }
@@ -271,6 +474,8 @@ window.addEventListener('storage',event=>{
 document.addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el||busy)return
  const {go:path,act,remove,step:direction}=el.dataset
+ if(el.dataset.length)return lengthAction(el)
+ if(el.type==='submit'&&el.form?.matches('.length-plan'))return
  if(direction&&page==='learn'){step=Math.max(0,Math.min(lessons[i].length-1,step+Number(direction)));render();main.querySelector('.step-instruction').focus({preventScroll:true});return}
  if(act==='close-hint'){document.querySelector('#stitch-hint').close();return}
  if(path)return go(path)
@@ -307,7 +512,7 @@ document.addEventListener('click',async e=>{
    const counterEl=main.querySelector('.counter')
    counterEl.querySelector('output').textContent=num+' 目'
    counterEl.querySelector('.chain-window').outerHTML=chain(num,num>count)
-   const goal=page==='learn'?n:0
+   const goal=workMode?refreshLength(i,count,num,act==='zero'):n
    counterEl.querySelector('b').innerHTML=counterTitle(num,goal)
    if(page==='learn'){
     main.querySelector('.lesson-records').innerHTML=lessonSave(i,n)

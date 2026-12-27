@@ -6,6 +6,7 @@ on:
     paths:
       - 'app.js'
       - 'core.js'
+      - 'length.js'
       - 'index.html'
       - 'style.css'
       - 'tests/**'

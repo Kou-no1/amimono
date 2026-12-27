@@ -1,4 +1,4 @@
-import {measurement, prediction, targetLength, stitchGoal, formatLength, tensTable, bounds} from './length.js'
+import {measurement, prediction, targetLength, stitchGoal, formatLength, tensTable, bounds, invalidMeasure, goalReason} from './length.js'
 import {parse,distinctBackups,KEY as engineKey,backupText,readBackup,StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
 const icons={
 home:'<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/>',
@@ -108,7 +108,7 @@ function chain(count,animate=false){
  </div>`
 }
 const counterTitle=(count,goal)=>'<span>あんだ目の数</span>'+(goal?'<span class="counter-goal">目あて '+goal+'目（'+(count>=goal?'たっせい！':'あと '+(goal-count)+'目')+'）</span>':'')
-const counter=(id,n=0)=>`<div class="counter"><b${id===3?'':' aria-live="polite" aria-atomic="true"'}>${counterTitle(saved(id),n)}</b><div class="row"><button class="round" aria-label="1目へらす" data-act="minus">−</button><output aria-live="polite" aria-atomic="true">${saved(id)} 目</output><button class="round" aria-label="1目ふやす" data-act="plus">＋</button></div>${chain(saved(id))}<small>1目あんだら ＋ をおそう。</small></div>`
+const counter=(id,n=0)=>`<div class="counter"><b>${counterTitle(saved(id),n)}</b><div class="row"><button class="round" aria-label="1目へらす" data-act="minus">−</button><output aria-live="polite" aria-atomic="true">${saved(id)} 目</output><span class="goal-notice" role="status"></span><button class="round" aria-label="1目ふやす" data-act="plus">＋</button></div>${chain(saved(id))}<small>1目あんだら ＋ をおそう。</small></div>`
 const external='<small class="video-note">'+childText('おうちの人と見てね。YouTubeが別のタブで開くよ。')+'</small>'
 const list=items=>'<ol>'+items.map(s=>'<li>'+childText(s)+'</li>').join('')+'</ol>'
 const saveBtn=(name='できた！')=>`<div class="actions"><button class="cta" data-act="save">${ic('check')}<span>${childText(name)}</span></button><button class="outline" data-act="practice"><span>${childText("練習だけ記録")}</span></button></div>`
@@ -142,9 +142,11 @@ function planFor(project) {
   try {
     const data = JSON.parse(sessionStorage.getItem(lengthKey(project)))
     // Only use validated numeric fields, and recompute derived values.
-    const target = targetLength(project, data?.size)
-    const goal = stitchGoal(target, data?.sample)
-    if (goal !== null) {
+    const invalid = data && invalidMeasure(project, data.sample, data.size)
+    if (invalid) plan = {invalid}
+    else if (data) {
+      const target = targetLength(project, data.size)
+      const goal = stitchGoal(target, data.sample)
       plan = {sample:data.sample, size:project===1 ? null : data.size, target}
       if (Number.isInteger(data.guess) && prediction(data.guess)) {
         plan.guess = data.guess
@@ -200,7 +202,7 @@ function tableView(plan) {
   return `<h3 tabindex="-1">10目ずつの表</h3>
     <p>わたしのよそう　${plan.guess}目</p>
     <div class="aim"><strong>目あての長さ　${formatLength(plan.target)}</strong></div>
-    <p>どの長さの 間かな？<br>近いと思う 長さをおそう。</p>
+    <p>目あての長さの すぐ近くは どれかな？</p>
     <table><thead><tr><th scope="col">目の数</th><th scope="col">くさりの長さ</th></tr></thead>
     <tbody>${rows.map(({stitches,mm},index) =>
       (index && stitches > rows[index-1].stitches+10 ? '<tr><td colspan="2">…</td></tr>' : '') +
@@ -220,8 +222,9 @@ function intervalText(plan) {
 function goalView(project, plan, count) {
   return `<h3 tabindex="-1">${childText('目安は だいたい '+plan.goal+'目')}</h3>
     <p>わたしのよそう　${plan.guess}目<br>目あての長さ　${formatLength(plan.target)}</p>
+    <p class="goal-reason">${goalReason(plan.target,plan.sample)}</p>
     <p>糸の太さや あむ力で<br>長さは かわるよ。</p>
-    <div class="fit" role="status">${fitText(project, plan, count)}</div>
+    <div class="fit">${fitText(project, plan, count)}</div>
     ${lengthButton('table','表にもどる','ghost')}
     ${lengthButton('measure','はかりなおす','ghost')}`
 }
@@ -258,6 +261,21 @@ function lengthError(form, field, message) {
   form.querySelector('[type=submit]').before(error)
   input.focus()
 }
+function remeasure(form, key) {
+  const range = key==='sample' ? '2〜15cm' : i===0 ? '5〜45cm' : '8〜25cm'
+  const mm = form.elements[key+'Mm'].value.normalize('NFKC').trim()
+  const field = key + (mm && !/^0*[0-9]$/.test(mm) ? 'Mm' : 'Cm')
+  lengthError(form,field,'はかりなおしてみよう。'+range+'で入れてね。')
+}
+function checkRestoredMeasure() {
+  if (page!=='work') return
+  const plan = planFor(i)
+  const form = main.querySelector('.length-plan')
+  if (plan.invalid && form.elements.sampleCm) {
+    remeasure(form,plan.invalid)
+    setPlan(i,{})
+  }
+}
 function clearLengthError(form) {
   form.querySelector('#length-error')?.remove()
   for (const input of form.querySelectorAll('[aria-invalid]')) {
@@ -282,17 +300,16 @@ main.addEventListener('submit', event => {
   } else {
     const read = key => measurement(value(key+'Cm'),value(key+'Mm'))
     const sample = read('sample'), size = i===1 ? null : read('size')
-    if (!sample || (i!==1 && !size)) {
-      const key = !sample ? 'sample' : 'size'
-      const mm = value(key+'Mm').normalize('NFKC').trim()
-      const field = key + (mm && !/^0*[0-9]$/.test(mm) ? 'Mm' : 'Cm')
-      return lengthError(form,field,'長さをたしかめよう。cmは0〜999、mmは0〜9で、合わせて1mmからだよ。')
-    }
+    const invalid = invalidMeasure(i,sample,size)
+    if (invalid) return remeasure(form,invalid)
     const target = targetLength(i,size)
     if (!stitchGoal(target,sample)) return lengthError(form,'sampleCm','10000目いじょうになるよ。入れた長さをたしかめよう。')
     setPlan(i,{sample,size,target})
   }
   main.querySelector('.counter b').innerHTML = counterTitle(saved(i),0)
+  const notice = main.querySelector('.goal-notice')
+  notice.textContent = ''
+  delete notice.dataset.announced
   showLength()
 })
 function lengthAction(button) {
@@ -301,15 +318,19 @@ function lengthAction(button) {
     const form = button.form
     form.querySelectorAll('[aria-pressed]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)))
     const {lower,upper} = bounds(plan.target,plan.sample)
+    const chosen = Number(button.closest('tr').dataset.stitches)
+    const near = chosen===lower || chosen===upper
     for (const row of form.querySelectorAll('tbody tr[data-stitches]')) {
       const stitches = Number(row.dataset.stitches)
-      row.classList.toggle('near',stitches===lower || stitches===upper)
+      row.classList.toggle('near',near && (stitches===lower || stitches===upper))
     }
-    form.querySelector('.comparison').textContent = intervalText(plan)
-    form.querySelector('[data-length=reveal]').parentElement.hidden = false
+    form.querySelector('.comparison').textContent = near ? intervalText(plan)
+      : chosen < lower ? '目あてより短いね' : '目あてより長いね'
+    form.querySelector('[data-length=reveal]').parentElement.hidden = !near
     return
   }
   if (action==='reveal') {
+    if (button.parentElement.hidden) return
     const goal = stitchGoal(plan.target,plan.sample)
     setPlan(i,{...plan,goal})
     main.querySelector('.counter b').innerHTML = counterTitle(saved(i),goal)
@@ -324,6 +345,7 @@ function refreshLength(project, before, count, reset) {
   const plan = planFor(project)
   if (reset || (!plan.sample && (before<10)!==(count<10))) {
     form.innerHTML = lengthView(project,count)
+    checkRestoredMeasure()
   }
   const fit = form.querySelector('.fit')
   if (fit && (before<plan.goal)!==(count<plan.goal)) fit.innerHTML = fitText(project,plan,count)
@@ -364,7 +386,7 @@ function maybeShowStitchHint(before,after){
   document.querySelector('#stitch-hint').showModal()
  }
 }
-function go(path){const parts=path.split('/');page=parts[0];i=Number(parts[1]||0);n=Number(parts[2]||0);step=0;render();window.scrollTo(0,0);main.focus({preventScroll:true})}
+function go(path){const parts=path.split('/');page=parts[0];i=Number(parts[1]||0);n=Number(parts[2]||0);step=0;render();window.scrollTo(0,0);main.focus({preventScroll:true});checkRestoredMeasure()}
 const hasRaw=()=>!engine.data&&typeof engine.raw==='string'
 function showStatus(note=''){
  warn.textContent=note||engine.reason
@@ -513,6 +535,13 @@ document.addEventListener('click',async e=>{
    counterEl.querySelector('.chain-window').outerHTML=chain(num,num>count)
    const goal=workMode?refreshLength(i,count,num,act==='zero'):n
    counterEl.querySelector('b').innerHTML=counterTitle(num,goal)
+   // Keep the running remainder and fit advice out of the live announcement.
+   const notice=counterEl.querySelector('.goal-notice')
+   if(act==='zero')delete notice.dataset.announced
+   if(goal && count<goal && num>=goal && !notice.dataset.announced){
+    notice.textContent='目あてに とどいたよ！'
+    notice.dataset.announced='true'
+   }else if(notice.textContent)notice.textContent=''
    if(page==='learn'){
     main.querySelector('.lesson-records').innerHTML=lessonSave(i,n)
     main.querySelectorAll('.lesson-records [data-act]').forEach(button=>button.disabled=!engine.writable)

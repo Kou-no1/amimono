@@ -523,13 +523,39 @@ def project_length(browser, width):
         assert not page.locator('[data-length=reveal]').is_visible()
         assert '10目' in page.locator('tbody th').first.inner_text()
         assert '20目' in page.locator('tbody th').nth(1).inner_text()
-        page.locator('[data-length=compare]').nth(row).click()
+        assert '目あての長さの すぐ近くは どれかな？' in page.locator('.length-plan').inner_text()
+        assert page.locator('tr.near').count()==0
+        def select(n):
+            page.locator(f'tr[data-stitches="{n}"] button').click()
+        def miss(n, direction):
+            select(n)
+            assert page.locator('.comparison').inner_text()=='目あてより'+direction+'ね'
+            assert not page.locator('[data-length=reveal]').is_visible()
+            assert page.locator('tr.near,.counter-goal').count()==0
+        if expected==12:
+            miss(30,'長い')
+            select(20)
+            assert page.locator('[data-length=reveal]').is_visible()
+            miss(30,'長い')  # Changing the selection must clear the earlier hint.
+        elif expected==50:
+            miss(40,'短い')
+            miss(60,'長い')
+        else:
+            miss(20,'短い')
+            select(70)
+            assert page.locator('[data-length=reveal]').is_visible()
+        select(row)
+        assert page.locator('[data-length=reveal]').is_visible()
         assert interval in page.locator('.comparison[role=status]').inner_text()
         assert not page.locator('.counter-goal').count()
         assert page.locator('tr.near').count()==(1 if expected==50 else 2)
         audit('table' if expected==12 else None)
         click('reveal')
         goal(expected)
+        reason = {12:'10目で9cm 5mm。あと1cm 9mmだから、2目くらい ふやすよ。',
+                  50:'50目で ちょうど35cmになるよ。',
+                  68:'60目で30cm。あと4cmだから、8目くらい ふやすよ。'}
+        assert page.locator('.goal-reason').inner_text()==reason[expected]
         audit('goal' if expected==12 else None, '.counter')
     work(0)
     assert page.locator('.first-ten').is_visible()
@@ -547,22 +573,30 @@ def project_length(browser, width):
     fill('sampleMm','1')
     fill('sizeCm','97')
     submit()
-    assert '10000目' in page.locator('#length-error').inner_text()
+    # Out-of-range data must be rejected before the old 10000-stitch calculation.
+    assert page.locator('#length-error').inner_text()=='はかりなおしてみよう。2〜15cmで入れてね。'
+    assert page.locator('[name=sampleCm]:focus').count()==1
     assert not page.locator('.counter-goal').count()
     fill('sampleCm','４')
     fill('sampleMm','５')
     fill('sizeCm','２')
     fill('sizeMm','４')
+    submit()
+    assert page.locator('#length-error').inner_text()=='はかりなおしてみよう。5〜45cmで入れてね。'
+    assert page.locator('[name=sizeCm]:focus').count()==1
+    assert not page.locator('.aim,.counter-goal').count()
+    fill('sampleCm','９')
+    fill('sizeCm','８')
     assert not page.locator('#length-error,[aria-invalid=true]').count()
     audit('measure')
     submit()
-    assert '5cm 4mm' in page.locator('.aim').inner_text()
+    assert '11cm 4mm' in page.locator('.aim').inner_text()
     for value in ['', '0', '-1', '3.5', '10000']:
         fill('guess',value)
         submit()
         assert page.locator('#length-error').is_visible()
         assert not page.locator('.length-plan table').count()
-    predict('１５',12,2,'10目と 20目')
+    predict('１５',12,10,'10目と 20目')
     assert 'あと 2目' in page.locator('.counter-goal').inner_text()
     assert stored()==before
     work(1)
@@ -571,14 +605,14 @@ def project_length(browser, width):
     fill('sampleCm','7')
     submit()
     assert '35cm' in page.locator('.aim').inner_text()
-    predict('50',50,0,'50目と 同じ')
+    predict('50',50,50,'50目と 同じ')
     work(2)
     assert 'ものさしに当てよう' in page.locator('.length-plan').inner_text()
     fill('sampleCm','5')
     fill('sizeCm','14')
     submit()
     assert '34cm' in page.locator('.aim').inner_text()
-    predict('６０',68,1,'60目と 70目')
+    predict('６０',68,60,'60目と 70目')
     assert stored()==before
     page.reload()
     for project,expected in [(2,68),(1,50),(0,12)]:
@@ -590,7 +624,7 @@ def project_length(browser, width):
     assert page.locator('[name=sizeMm]').input_value()=='4'
     submit()
     assert not page.locator('.counter-goal').count()
-    predict('15',12,1,'10目と 20目')
+    predict('15',12,20,'10目と 20目')
     assert stored()==before
     page.locator('footer summary').click()
     with page.expect_download() as ev:
@@ -598,16 +632,25 @@ def project_length(browser, width):
     assert json.loads(ev.value.path().read_bytes())=={'app':KEY,'data':json.loads(json.loads(before)[KEY])}
     assert stored()==before
     assert page.locator('output').inner_text()=='10 目'
+    assert not page.locator('.counter b[aria-live],.fit[role=status],.fit[aria-live]').count()
+    assert page.locator('output[aria-live=polite]').count()==1
+    notice=page.locator('.goal-notice[role=status]')
+    assert not notice.text_content()
     for n in [11,12]:
         page.locator('[data-act=plus]').click()
         page.wait_for_function('(n)=>document.querySelector("output").textContent===n+" 目"',arg=n)
-    assert '本に当てて' in page.locator('.fit[role=status]').inner_text()
+        assert notice.text_content()==('目あてに とどいたよ！' if n==12 else '')
+    assert '本に当てて' in page.locator('.fit').inner_text()
     assert 'たっせい' in page.locator('.counter-goal').inner_text()
     assert not page.locator('.fit-tip').is_visible()
     audit('fit','.counter')
     page.locator('[data-act=minus]').click()
     page.locator('.counter-goal').filter(has_text='あと 1目').wait_for()
     assert 'つづき' in page.locator('.fit').inner_text()
+    for action,n in [('plus',12),('plus',13),('minus',12),('minus',11)]:
+        page.locator(f'[data-act={action}]').click()
+        page.wait_for_function('(n)=>document.querySelector("output").textContent===n+" 目"',arg=n)
+        assert not notice.text_content()
     page.locator('[data-act=save]').click()
     page.locator('.reward').wait_for()
     records=json.loads(json.loads(stored())[KEY])['profiles'][0]['records']
@@ -615,6 +658,78 @@ def project_length(browser, width):
     assert not errors,errors
     context.close()
     print('PASS Phase 2-B three projects, predictions, counter, session and storage',width)
+
+def measure_limits(browser):
+    context=browser.new_context(viewport={'width':390,'height':844})
+    page=context.new_page()
+    page.set_default_timeout(10000)
+    page.goto(url)
+    page.evaluate("""async()=>{
+      const m=await import('./core.js'),s=m.fresh()
+      m.profile(s).counts={0:10,1:10,2:10}
+      localStorage.setItem(m.KEY,JSON.stringify(s))
+    }""")
+    original=page.evaluate('JSON.stringify(localStorage)')
+    for project,field,low,high in [(1,'sample',20,150),(0,'size',50,450),(2,'size',80,250)]:
+        for mm in [low-1,low,high,high+1]:
+            sample=mm if project==1 else 60
+            size=None if project==1 else mm
+            valid=low<=mm<=high
+            page.evaluate("""([i,sample,size])=>{
+              sessionStorage.setItem('amimono-length-'+i,JSON.stringify({sample,size,guess:23}))
+            }""",[project,sample,size])
+            page.reload()
+            page.locator(f'[data-go="work/{project}"]').click()
+            if valid:
+                assert page.locator('.length-plan table').is_visible()
+                page.locator('[data-length=guess]').click()
+                page.locator('[data-length=measure]').click()
+            else:
+                assert 'はかりなおしてみよう' in page.locator('#length-error').inner_text()
+                assert page.locator(f'[name={field}Cm]:focus').count()==1
+                assert page.locator('.aim,table,.counter-goal').count()==0
+            for key,value in [('sample',sample),('size',size)]:
+                if value is None: continue
+                page.locator(f'[name={key}Cm]').fill(str(value//10))
+                page.locator(f'[name={key}Mm]').fill(str(value%10))
+            page.locator('.length-plan [type=submit]').click()
+            if valid:
+                assert page.locator('[name=guess]').is_visible()
+            else:
+                assert 'はかりなおしてみよう' in page.locator('#length-error').inner_text()
+                assert page.locator(f'[name={field}Cm]:focus').count()==1
+                assert not page.locator('.aim,[name=guess],.counter-goal').count()
+    assert page.evaluate('JSON.stringify(localStorage)')==original
+    context.close()
+    print('PASS measurement limits on form and session restore')
+
+
+def short_goal(browser):
+    context=browser.new_context(viewport={'width':390,'height':844})
+    page=context.new_page()
+    page.goto(url)
+    page.evaluate("""async()=>{
+      const m=await import('./core.js'),s=m.fresh()
+      m.profile(s).counts={0:10}
+      localStorage.setItem(m.KEY,JSON.stringify(s))
+      sessionStorage.setItem('amimono-length-0',JSON.stringify({sample:100,size:50,guess:9}))
+    }""")
+    page.reload()
+    page.locator('[data-go="work/0"]').click()
+    page.locator('tr[data-stitches="20"] button').click()
+    assert page.locator('.comparison').inner_text()=='目あてより長いね'
+    assert not page.locator('[data-length=reveal]').is_visible()
+    page.locator('tr[data-stitches="10"] button').click()
+    assert page.locator('.comparison').inner_text()=='10目より 短いね。'
+    assert page.locator('tr.near').count()==1
+    page.locator('[data-length=reveal]').click()
+    assert '目あて 8目' in page.locator('.counter-goal').inner_text()
+    assert page.locator('.goal-reason').inner_text()=='10目で10cmだから、2目くらい へらすと近いよ。'
+    assert page.locator('output').inner_text()=='10 目'
+    assert page.evaluate('document.documentElement.scrollWidth===innerWidth')
+    context.close()
+    print('PASS goal below ten stitches, row choice and reason')
+
 
 def session_fallback(browser):
     context=browser.new_context(viewport={'width':390,'height':844})
@@ -634,6 +749,8 @@ def session_fallback(browser):
     page.locator('[name=guess]').fill('40')
     page.locator('.length-plan [type=submit]').click()
     page.locator('[data-length=compare]').first.click()
+    assert not page.locator('[data-length=reveal]').is_visible()
+    page.locator('tr[data-stitches="50"] button').click()
     page.locator('[data-length=reveal]').click()
     assert '50目' in page.locator('.counter-goal').inner_text()
     page.reload()
@@ -655,6 +772,8 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_p
         check_readings(browser,width)
         project_length(browser,width)
     session_fallback(browser)
+    measure_limits(browser)
+    short_goal(browser)
     check_exports(browser)
     recovery(browser)
     rollback_choices(browser)

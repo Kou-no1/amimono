@@ -1,3 +1,4 @@
+import {installPractice} from './tension.js'
 import {measurement, prediction, targetLength, stitchGoal, formatLength, tensTable, bounds, invalidMeasure, goalReason} from './length.js'
 import {parse,distinctBackups,KEY as engineKey,backupText,readBackup,StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
 const icons={
@@ -48,7 +49,7 @@ const readings={
  '目安':'めやす',
  'かぎ針':'かぎばり','とじ針':'とじばり','編み':'あみ','編む':'あむ','編ん':'あん','編め':'あめ',
  '針先':'はりさき','針':'はり','輪':'わ','練習':'れんしゅう','記録':'きろく','課題':'かだい',
- '認定証':'にんていしょう','印刷':'いんさつ','作品':'さくひん','合格':'ごうかく','級':'きゅう',
+ '認定証':'にんていしょう','印刷':'いんさつ','印':'しるし','抜':'ぬ','作品':'さくひん','合格':'ごうかく','級':'きゅう',
  '続け':'つづけ','仕上げ':'しあげ','動画':'どうが','左右':'さゆう','交差':'こうさ',
  '確認':'かくにん','机':'つくえ','肩':'かた','反対':'はんたい','裏':'うら','余った':'あまった',
  '好き':'すき','残':'のこ','最後':'さいご','完成':'かんせい','結び':'むすび','結ぶ':'むすぶ',
@@ -118,6 +119,7 @@ function lessonSave(i,n){
  const visible=step===lessons[i].length-1||p().records.some(r=>r.skill===i)||(chainLesson&&count>=n)
  return visible?saveBtn(chainLesson&&count<n?'目数を記録':'できた！'):''
 }
+const practiceEntry=origin=>`<button type="button" class="outline practice-entry" data-tension="${origin}">Vの大きさをそろえよう</button>`
 function learn(i,n){
  const l=lessons[i],j=SK[i][2].indexOf(n),last=step===l.length-1
  return `${btn('‹ カードにもどる','grade/'+j,'ghost')}
@@ -126,6 +128,7 @@ function learn(i,n){
  <h2 class="step-instruction" tabindex="-1">${childText(l[step])}</h2>
  ${i===2?counter(3,n):''}
  <div class="step-nav"><button class="outline" data-step="-1" ${step===0?'disabled':''}>‹ もどる</button>${last?'':'<button class="cta" data-step="1">つぎ ›</button>'}</div>
+ ${i===2?practiceEntry("learn/2/"+n):""}
  <div class="lesson-records">${lessonSave(i,n)}</div>
  <a class="outline lesson-video" href="https://www.youtube.com/watch?v=${videos[i][1]}" target="_blank" rel="noopener noreferrer">${ic('video')} <span>${childText("動画を見る")}<small> ${videos[i][2]}</small></span> ${ic('link')}</a>
  ${external}
@@ -359,6 +362,7 @@ function work(i){
  <details><summary>${childText("① はじめの輪を作る")}</summary>${list(lessons[1])}${video(1)}</details>
  <h3 style="margin-top:20px">${childText("② くさり編みを続けよう")}</h3><p>${childText(len)}</p>${video(2)}${counter(i,planFor(i).goal)}
  <form class="length-plan" aria-label="長さと目の数" autocomplete="off">${lengthView(i,saved(i))}</form>
+ ${practiceEntry("work/"+i)}
  <p class="fit-tip${i===0?" book-tip":""}">${childText(fit)}</p>
  <h3>${childText("③ 仕上げよう")}</h3>${list([...finishSteps,...workSteps[i]])}${video(4)}${external}
  ${saveBtn('作品ができた！')}<div class="center"><button class="ghost" data-act="zero">カウンターを0にもどす</button></div></section>`
@@ -495,6 +499,7 @@ window.addEventListener('storage',event=>{
 document.addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el||busy)return
  const {go:path,act,remove,step:direction}=el.dataset
+ if(el.dataset.tension)return
  if(el.dataset.length)return lengthAction(el)
  if(el.type==='submit'&&el.form?.matches('.length-plan'))return
  if(direction&&page==='learn'){step=Math.max(0,Math.min(lessons[i].length-1,step+Number(direction)));render();main.querySelector('.step-instruction').focus({preventScroll:true});return}
@@ -565,3 +570,4 @@ document.addEventListener('click',async e=>{
 })
 render()
 
+installPractice({readings:childText,fields:lengthFields,returnTo:go})

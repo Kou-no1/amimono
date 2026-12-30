@@ -762,6 +762,179 @@ def session_fallback(browser):
 
 
 
+def tension(browser,width,blocked=False):
+    context=browser.new_context(viewport={'width':width,'height':844 if width==390 else 1024},reduced_motion='reduce')
+    if blocked:
+        context.add_init_script("Object.defineProperty(window,'sessionStorage',{get(){throw Error('blocked')}})")
+    page=context.new_page()
+    page.set_default_timeout(5000)
+    errors=[]
+    page.on('pageerror',lambda err:errors.append(str(err)))
+    page.goto(url)
+    page.evaluate("""async()=>{
+      const m=await import('./core.js'),s=m.fresh()
+      m.profile(s).counts={0:12,1:11,2:10,3:20}
+      m.addRecord(s,s.active,m.makeRecord({skill:2,value:20,type:'count',date:m.today()}))
+      localStorage.setItem(m.KEY,JSON.stringify(s))
+    }""")
+    page.reload()
+    def stored(): return page.evaluate('JSON.stringify(localStorage)')
+    before=stored()
+    box=page.get_by_role('dialog')
+    def audit(expected):
+        box.wait_for()
+        plain,kanji=box.evaluate("""e=>{
+          const c=e.cloneNode(true)
+          c.querySelectorAll('rt').forEach(n=>n.remove())
+          const plain=c.textContent
+          c.querySelectorAll('ruby').forEach(n=>n.remove())
+          return [plain,c.textContent]
+        }""")
+        assert expected in plain,plain
+        assert not set(re.findall(r'[一-龯]',kanji))-EARLY_KANJI,kanji
+        assert box.evaluate("""e=>e.scrollWidth<=e.clientWidth && document.documentElement.scrollWidth<=innerWidth &&
+           [...e.querySelectorAll('*')].every(n=>getComputedStyle(n).animationName==='none' && getComputedStyle(n).transitionDuration==='0s')""")
+        assert box.get_attribute('aria-labelledby')=='practice-title'
+        assert box.locator('.counter,output,[data-act]').count()==0
+        assert stored()==before
+        return plain
+    def press(action,expected):
+        box.locator(f'[data-practice="{action}"]').click()
+        assert box.locator('h2:focus').count()==1
+        return audit(expected)
+    def photo(name):
+        if blocked:return
+        Path('screenshots').mkdir(exist_ok=True)
+        page.screenshot(path=f'screenshots/tension-{name}-{width}.png',animations='disabled')
+    def measure(cm,mm):
+        audit('はじめのむすび目と、針の輪は 入れないよ')
+        box.locator('[name=tenCm]').fill(cm)
+        box.locator('[name=tenMm]').fill(mm)
+        box.locator('[type=submit]').click()
+    def widths():
+        assert box.locator('.strand i').count()==20
+        return box.locator('.strand').evaluate_all('els=>els.map(e=>e.getBoundingClientRect().width)')
+    if blocked:
+        for path in ['rank','grade/2','learn/2/10']:
+            page.locator(f'[data-go="{path}"]').first.click()
+    else:
+        page.locator('[data-go="work/0"]').click()
+        page.locator('[name=sampleCm]').fill('6')
+        page.locator('[name=sizeCm]').fill('16')
+        page.locator('.length-plan [type=submit]').click()
+        page.locator('[name=guess]').fill('30')
+        page.locator('.length-plan [type=submit]').click()
+        page.locator('tr[data-stitches="30"] button').click()
+        page.locator('[data-length=reveal]').click()
+        plan=page.evaluate('sessionStorage.getItem("amimono-length-0")')
+        assert plan
+    page.locator('[data-tension]').click()
+    first=audit('れんしゅう用の毛糸')
+    if not blocked: assert '作品の輪に短い色糸を通してから、針を抜こう' in first
+    press('next','1回目の長さ')
+    for c,m in [('',''),('0','0'),('-2',''),('2.5',''),('1','9'),('15','1'),('2','10')]:
+        measure(c,m)
+        audit('はかりなおしてみよう')
+        assert box.locator('input[aria-invalid=true]:focus').count()==1
+    measure('６','０')
+    audit('1回目のくさりを ほどこう')
+    def check_measure(cm,mm):
+        assert box.locator('[name=tenCm]').input_value()==cm
+        assert box.locator('[name=tenMm]').input_value()==mm
+    press('back','1回目の長さ')
+    check_measure('6','0')
+    measure('６','０')
+    options=press('next','あむ前に よそうしよう')
+    assert all(x in options for x in ['長くなる','短くなる','同じくらい'])
+    assert not box.locator('input,[data-practice=next]').count()
+    press('1','ゆったり 10目あもう')
+    if not blocked:
+        page.reload()
+        audit('ゆったり 10目あもう')
+    press('next','2回目の長さ')
+    if not blocked:
+        box.locator('[name=tenCm]').fill('７')
+        page.reload()
+        audit('2回目の長さ')
+        assert box.locator('[name=tenCm]').input_value()=='７'
+    box.locator('[name=tenCm]').fill('７')
+    box.locator('[name=tenMm]').fill('０５')
+    for times in (2,3):
+        for _ in range(times):
+            page.keyboard.press('Escape')
+        audit('もとにもどろう')
+        assert box.locator('[data-practice=close]').is_visible()
+        press('stay','2回目の長さ')
+        check_measure('７','０５')
+    # A native close must recover even without storage. Also exercise the
+    # entrance before the queued close event has a chance to run.
+    page.evaluate("document.querySelector('#tension').close()")
+    audit('2回目の長さ')
+    check_measure('７','０５')
+    page.evaluate('''()=>{
+        document.querySelector('#tension').close()
+        document.querySelector('[data-tension]').click()
+    }''')
+    audit('2回目の長さ')
+    check_measure('７','０５')
+    measure('７','５')
+    result=audit('2回目のほうが 1cm 5mm 長いね')
+    assert '短くなる' in result and not re.search('正解|合格|ざんねん',result)
+    a,b=widths()
+    assert abs(a-b*60/75)<0.1
+    photo('compare')
+    press('back','2回目の長さ')
+    check_measure('7','5')
+    box.locator('[type=submit]').click()
+    audit('2回目のほうが 1cm 5mm 長いね')
+    press('next','手もとのV')
+    for j,tip in enumerate(['針の太いところ','指にかけた糸を、少しだけ ぴんとしよう。','つまむ場所','その力で']):
+        press(j,tip)
+        if j!=3:press('back','手もとのV')
+    for label in ['さっきのくさりは ほどこう','はじめの10目','10こ目のVに 短い色糸','さらに10目','前半の10目']:
+        press('next',label)
+    measure('2','0')
+    audit('後半の10目')
+    press('back','前半の10目')
+    check_measure('2','0')
+    box.locator('[type=submit]').click()
+    measure('2','1')
+    audit('後半のほうが 1mm 長いね')
+    a,b=widths()
+    assert abs(a-b*20/21)<0.1
+    photo('halves')
+    press('back','後半の10目')
+    check_measure('2','1')
+    measure('2','0')
+    audit('同じ長さだね')
+    a,b=widths()
+    assert a==b
+    press('back','後半の10目')
+    measure('15','0')
+    audit('13cm 長いね')
+    press('exit','かたづけよう' if blocked else '作品の輪を針にもどしてから、色糸を抜こう')
+    box.locator('[data-practice=close]').click()
+    assert not box.is_visible()
+    assert page.locator('output').inner_text()==('20 目' if blocked else '12 目')
+    if not blocked:
+        assert page.evaluate('sessionStorage.getItem("amimono-tension")') is None
+        assert page.evaluate('sessionStorage.getItem("amimono-length-0")')==plan
+        assert '32目' in page.locator('.counter-goal').inner_text()
+        for i in [1,2]:
+            page.locator('nav [data-go=home]').click()
+            page.locator(f'[data-go="work/{i}"]').click()
+            page.locator('[name=sampleCm]').fill('7')
+            page.locator('[data-tension]').click()
+            audit('作品の輪')
+            page.keyboard.press('Escape')
+            audit('色糸を抜こう')
+            box.locator('[data-practice=close]').click()
+            assert page.locator('[name=sampleCm]').input_value()=='7'
+    assert stored()==before and not errors,errors
+    context.close()
+    print('PASS Phase 3-A',width,'lesson without sessionStorage' if blocked else 'projects and resume')
+
+
 with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_playwright() as pw:
     url = f'http://127.0.0.1:{server.server_port}/'
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -771,6 +944,9 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_p
         play_phase2(browser,width)
         check_readings(browser,width)
         project_length(browser,width)
+        tension(browser,width)
+    tension(browser,390,True)
+    tension(browser,768,True)
     session_fallback(browser)
     measure_limits(browser)
     short_goal(browser)

@@ -838,6 +838,12 @@ def tension(browser,width,blocked=False):
         assert box.locator('input[aria-invalid=true]:focus').count()==1
     measure('６','０')
     audit('1回目のくさりを ほどこう')
+    def check_measure(cm,mm):
+        assert box.locator('[name=tenCm]').input_value()==cm
+        assert box.locator('[name=tenMm]').input_value()==mm
+    press('back','1回目の長さ')
+    check_measure('6','0')
+    measure('６','０')
     options=press('next','あむ前に よそうしよう')
     assert all(x in options for x in ['長くなる','短くなる','同じくらい'])
     assert not box.locator('input,[data-practice=next]').count()
@@ -851,12 +857,36 @@ def tension(browser,width,blocked=False):
         page.reload()
         audit('2回目の長さ')
         assert box.locator('[name=tenCm]').input_value()=='７'
+    box.locator('[name=tenCm]').fill('７')
+    box.locator('[name=tenMm]').fill('０５')
+    for times in (2,3):
+        for _ in range(times):
+            page.keyboard.press('Escape')
+        audit('もとにもどろう')
+        assert box.locator('[data-practice=close]').is_visible()
+        press('stay','2回目の長さ')
+        check_measure('７','０５')
+    # A native close must recover even without storage. Also exercise the
+    # entrance before the queued close event has a chance to run.
+    page.evaluate("document.querySelector('#tension').close()")
+    audit('2回目の長さ')
+    check_measure('７','０５')
+    page.evaluate('''()=>{
+        document.querySelector('#tension').close()
+        document.querySelector('[data-tension]').click()
+    }''')
+    audit('2回目の長さ')
+    check_measure('７','０５')
     measure('７','５')
     result=audit('2回目のほうが 1cm 5mm 長いね')
     assert '短くなる' in result and not re.search('正解|合格|ざんねん',result)
     a,b=widths()
     assert abs(a-b*60/75)<0.1
     photo('compare')
+    press('back','2回目の長さ')
+    check_measure('7','5')
+    box.locator('[type=submit]').click()
+    audit('2回目のほうが 1cm 5mm 長いね')
     press('next','手もとのV')
     for j,tip in enumerate(['針の太いところ','指にかけた糸を、少しだけ ぴんとしよう。','つまむ場所','その力で']):
         press(j,tip)
@@ -865,12 +895,16 @@ def tension(browser,width,blocked=False):
         press('next',label)
     measure('2','0')
     audit('後半の10目')
+    press('back','前半の10目')
+    check_measure('2','0')
+    box.locator('[type=submit]').click()
     measure('2','1')
     audit('後半のほうが 1mm 長いね')
     a,b=widths()
     assert abs(a-b*20/21)<0.1
     photo('halves')
     press('back','後半の10目')
+    check_measure('2','1')
     measure('2','0')
     audit('同じ長さだね')
     a,b=widths()
@@ -912,6 +946,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_p
         project_length(browser,width)
         tension(browser,width)
     tension(browser,390,True)
+    tension(browser,768,True)
     session_fallback(browser)
     measure_limits(browser)
     short_goal(browser)

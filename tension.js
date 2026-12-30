@@ -129,7 +129,7 @@ export function installPractice({readings,fields,returnTo}) {
   document.addEventListener('click',event=>{
     const open=event.target.closest('[data-tension]')
     if(!open)return
-    state={origin:open.dataset.tension,answers:[],exit:false}
+    state??={origin:open.dataset.tension,answers:[],exit:false}
     paint()
   })
   dialog.addEventListener('click',event=>{
@@ -147,17 +147,30 @@ export function installPractice({readings,fields,returnTo}) {
     if(action==='next')return advance(true)
     if(action==='back'){
       delete state.draft
-      state.answers.pop()
+      const previous=state.answers.pop()
+      if(steps[state.answers.length].measure){
+        state.draft=[String(Math.floor(previous/10)),String(previous%10)]
+      }
     }
     else if(action==='exit')state.exit=true
     else if(action==='stay')state.exit=false
     else return advance(Number(action))
     paint()
   })
-  dialog.addEventListener('cancel',event=>{
+  function requestExit(event) {
     event.preventDefault()
+    if(!state || state.exit)return
     state.exit=true
     paint()
+  }
+  // Repeated native dismissals can produce a non-cancelable cancel event.
+  document.addEventListener('keydown',event=>{
+    if(dialog.open && event.key==='Escape' && !event.isComposing)requestExit(event)
+  },true)
+  dialog.addEventListener('cancel',requestExit)
+  dialog.addEventListener('close',()=>{
+    // Only the explicit return button clears state before closing.
+    if(state && !dialog.open)paint()
   })
   dialog.addEventListener('submit',event=>{
     event.preventDefault()

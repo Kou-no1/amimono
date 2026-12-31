@@ -239,3 +239,37 @@ body:has(#tension[open]) {overflow:hidden}
 .strand i {flex:1;background:currentColor;clip-path:polygon(4% 9%,22% 2%,50% 60%,78% 2%,96% 9%,50% 98%)}
 .difference {font-size:19px;font-weight:bold;color:#88304f}
 @media(prefers-reduced-motion:reduce){#tension button,.practice-entry {transform:none!important}}
+
+.rescue-entry {display:flex;margin:14px auto;color:#943254;background:#fff7fa}
+body:has(#rescue[open]) {overflow:hidden}
+#rescue {
+  width:min(94vw,620px);max-width:none;border:none;border-radius:26px;
+  padding:12px clamp(16px,4vw,32px) 22px;background:#fffdf9;color:var(--ink);
+  text-align:center;overscroll-behavior:contain;box-shadow:0 12px 48px #62352e24
+}
+#rescue::backdrop {background:radial-gradient(#eed9d6 1px,transparent 1px) 0 0/16px 16px,#faede8}
+#rescue h2 {display:block;font-size:clamp(20px,5.25vw,26px);margin:12px auto 20px;text-wrap:balance;outline:none}
+#rescue .ghost {padding:8px 12px;min-height:44px;color:#923654}
+#rescue .between b {color:#37634e}
+#rescue .outline {color:#933455;padding:9px 12px}
+#rescue .cta {margin:16px auto 8px;background:#b6335c}
+#rescue .fix-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#rescue .fix-list button {border-radius:16px;min-height:56px}
+#rescue .fix-list button:last-child {grid-column:1/-1}
+#rescue .reassure {margin-top:16px;color:#38644e;font-size:15px}
+#rescue ol {list-style:none;text-align:left;padding:0;counter-reset:fix}
+#rescue li {counter-increment:fix;display:flex;align-items:center;gap:12px;background:#eff7f1;color:#294d39;border-radius:14px;padding:14px;margin:9px 0}
+#rescue li::before {content:counter(fix);background:#387153;color:white;flex:none;border-radius:50%;width:30px;line-height:30px;text-align:center;font-weight:700}
+#rescue .stop-at {font-weight:bold;color:#973252}
+#rescue .v-picks {display:grid;grid-template-columns:repeat(10,1fr);margin:18px auto;gap:6px 3px}
+#rescue .v-picks button {min-width:44px;min-height:54px;color:#a92f55;background:#ffeff2;border-radius:12px}
+#rescue button:disabled {opacity:1}
+#rescue .found {outline:3px solid #377650;outline-offset:-3px}
+#rescue [role=status]:not(:empty) {color:#85314c;margin:12px 0;font-weight:bold}
+#rescue .fix-advice {margin-top:16px;background:#eff7f1;color:#294d39;padding:14px;border-radius:16px}
+#rescue .fix-advice p {margin:8px auto}
+@media(max-width:560px){
+  #rescue .v-picks {grid-template-columns:repeat(5,1fr)}
+  #rescue .fix-list button {padding:8px 4px;font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){#rescue button,.rescue-entry {transform:none!important}}

@@ -1,5 +1,5 @@
 const fixes = [
-  ['針が通らない', '針を抜かずに、玉の糸を少し送ろう。', '輪を針の太いところに合わせよう。'],
+  ['針が通らない', 'かぎ針を そっと持ち上げて、輪を大きくしよう。', '輪を針の太いところに合わせよう。'],
   ['糸が引っかかる', '針先を少し下に向けよう。', 'ゆっくり引き抜こう。'],
   ['Vが見つからない', 'くさりを机に置こう。', 'Vがならんだ面を上にしよう。'],
   ['何目か分からない', 'はじめのむすび目と針の輪は数えないよ。', '5目ごとに色糸を通そう。'],
@@ -57,8 +57,9 @@ export function installRescue(main,readings) {
   function fix(index) {
     const [name,...steps]=fixes[index]
     const undo=index===4
+    const showLimit=undo && entry.dataset.rescue==='work' && main.querySelector('.counter-goal')
     show(name,`
-      ${undo && entry.dataset.rescue==='work'?'<p class="stop-at">ほどくのは 目あての数まで</p>':''}
+      ${showLimit?'<p class="stop-at">ほどくのは 目あての数まで</p>':''}
       <ol>${steps.map(step=>`<li><span>${instruction(step)}</span></li>`).join('')}</ol>
       ${undo?'<p>1目ほどいたら、この画面をとじて<br>アプリの「−」を1回おそう。</p>':''}
       ${button('close','あみものにもどる','cta')}`)

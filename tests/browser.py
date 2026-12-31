@@ -994,7 +994,7 @@ def rescue(browser,width):
     enter()
     photo('menu')
     cases=[
-        ('針が通らない',['針を抜かずに','太いところ']),
+        ('針が通らない',['かぎ針を そっと持ち上げて、輪を大きくしよう。','輪を針の太いところに合わせよう。']),
         ('糸が引っかかる',['少し下','ゆっくり引き抜こう']),
         ('Vが見つからない',['机に置こう','面を上に']),
         ('何目か分からない',['むすび目と針の輪','5目ごと']),
@@ -1011,6 +1011,18 @@ def rescue(browser,width):
         if i==4:assert '「−」を1回' in plain
         help_button('menu')
     leave(True)
+    def check_undo(has_goal,esc=True,photo_undo=False):
+        nonlocal before
+        assert page.locator('.counter-goal').is_visible()==has_goal
+        before=snapshot()
+        enter()
+        help_button(4)
+        plain=audit('あみすぎた')
+        assert '「−」を1回' in plain
+        assert ('ほどくのは 目あての数まで' in plain)==has_goal
+        assert page.locator('#rescue .stop-at').is_visible()==has_goal
+        if photo_undo:photo('undo')
+        leave(esc)
     for i in range(3):
         click('nav [data-go=home]')
         click(f'[data-go="work/{i}"]')
@@ -1018,17 +1030,18 @@ def rescue(browser,width):
         page.evaluate("""i=>sessionStorage.setItem('amimono-tension',JSON.stringify({
           origin:'work/'+i,answers:[true,60,true,0,true],draft:['７','５'],exit:false}))""",i)
         page.locator('[name=sampleCm]').fill('６')
-        if i==0:
-            page.locator('[name=sizeCm]').fill('16')
-            click('.length-plan [type=submit]')
-            page.locator('[name=guess]').fill('３')
-            assert page.evaluate('!!sessionStorage.getItem("amimono-length-0")')
-        before=snapshot()
-        enter()
-        help_button(4)
-        assert '「−」を1回' in audit('ほどくのは 目あての数まで')
-        if i==0:photo('undo')
-        leave(i!=1)
+        check_undo(False,esc=i!=1)
+        if i!=1:page.locator('[name=sizeCm]').fill('16')
+        click('.length-plan [type=submit]')
+        page.locator('[name=guess]').fill('３')
+        assert page.evaluate("i=>!!sessionStorage.getItem('amimono-length-'+i)",i)
+        check_undo(False)
+        click('.length-plan [type=submit]')
+        row=[30,50,60][i]
+        click(f'[data-stitches="{row}"] button')
+        check_undo(False)
+        click('[data-length=reveal]')
+        check_undo(True,esc=i!=1,photo_undo=i==0)
     enter()
     kinds=set()
     for turn in range(3):

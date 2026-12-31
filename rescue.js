@@ -49,12 +49,17 @@ export function installRescue(main,readings) {
     show(title,`<div class="fix-list">${fixes.map(([name],i)=>button(i,name)).join('')}</div>
       ${button('play','どこがちがう？','cta')}`,true)
   }
+  function instruction(text) {
+    const cut=text.indexOf('、')+1
+    if(!cut)return readings(text)
+    return readings(text.slice(0,cut))+'<span class="phrase">'+readings(text.slice(cut))+'</span>'
+  }
   function fix(index) {
     const [name,...steps]=fixes[index]
     const undo=index===4
     show(name,`
       ${undo && entry.dataset.rescue==='work'?'<p class="stop-at">ほどくのは 目あての数まで</p>':''}
-      <ol>${steps.map(step=>`<li><span>${readings(step)}</span></li>`).join('')}</ol>
+      <ol>${steps.map(step=>`<li><span>${instruction(step)}</span></li>`).join('')}</ol>
       ${undo?'<p>1目ほどいたら、この画面をとじて<br>アプリの「−」を1回おそう。</p>':''}
       ${button('close','あみものにもどる','cta')}`)
   }
@@ -86,7 +91,7 @@ export function installRescue(main,readings) {
     }
     dialog.querySelector('.solution').innerHTML=`
       <div class="fix-advice" tabindex="-1"><b>${result}</b>
-        <p>${readings(hints[kind])}</p><strong>手もとのくさりも 見てみよう</strong></div>
+        <p>${instruction(hints[kind])}</p><strong>手もとのくさりも 見てみよう</strong></div>
       ${button('play','つぎのもんだい','cta')}`
     dialog.querySelector('.fix-advice').focus()
   }

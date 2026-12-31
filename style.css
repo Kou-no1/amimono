@@ -268,6 +268,7 @@ body:has(#rescue[open]) {overflow:hidden}
 #rescue [role=status]:not(:empty) {color:#85314c;margin:12px 0;font-weight:bold}
 #rescue .fix-advice {margin-top:16px;background:#eff7f1;color:#294d39;padding:14px;border-radius:16px}
 #rescue .fix-advice p {margin:8px auto}
+#rescue .phrase {display:inline-block;max-width:100%}
 @media(max-width:560px){
   #rescue .v-picks {grid-template-columns:repeat(5,1fr)}
   #rescue .fix-list button {padding:8px 4px;font-size:15px}

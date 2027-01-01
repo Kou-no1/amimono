@@ -935,6 +935,150 @@ def tension(browser,width,blocked=False):
     print('PASS Phase 3-A',width,'lesson without sessionStorage' if blocked else 'projects and resume')
 
 
+def rescue(browser,width):
+    context=browser.new_context(viewport={'width':width,'height':844 if width==390 else 1024},reduced_motion='reduce')
+    page=context.new_page()
+    page.set_default_timeout(5000)
+    errors=[]
+    page.on('pageerror',lambda err:errors.append(str(err)))
+    page.goto(url)
+    page.evaluate("""async()=>{
+      const m=await import('./core.js'),s=m.fresh()
+      m.profile(s).counts={0:12,1:11,2:10,3:20}
+      m.addRecord(s,s.active,m.makeRecord({skill:2,value:20,type:'count',date:m.today()}))
+      localStorage.setItem(m.KEY,JSON.stringify(s))
+    }""")
+    page.reload()
+    def click(selector):page.locator(selector).click()
+    def snapshot():
+        return page.evaluate("""()=>[JSON.stringify(localStorage),JSON.stringify(sessionStorage),
+          document.querySelector('main').innerText,
+          [...document.querySelectorAll('main input')].map(e=>e.value)]""")
+    def audit(expected):
+        dialog=page.get_by_role('dialog')
+        dialog.wait_for()
+        plain,words=dialog.evaluate("""e=>{
+          const copy=e.cloneNode(true)
+          copy.querySelectorAll('rt').forEach(n=>n.remove())
+          const plain=copy.textContent
+          copy.querySelectorAll('ruby').forEach(n=>n.remove())
+          return [plain,copy.textContent]
+        }""")
+        assert expected in plain,plain
+        assert 'ほどいても だいじょうぶ。何回でも やりなおせるよ。' in plain
+        assert not set(re.findall(r'[一-龯]',words))-EARLY_KANJI,words
+        assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth && document.documentElement.scrollWidth<=innerWidth')
+        assert not re.search('点数|合格|不正解|失敗',plain)
+        assert snapshot()==before
+        return plain
+    def photo(name):
+        Path('screenshots').mkdir(exist_ok=True)
+        page.screenshot(path=f'screenshots/rescue-{name}-{width}.png',animations='disabled')
+    def enter():
+        click('[data-rescue]')
+        audit('あれ？を じぶんで なおそう')
+        assert page.locator('#rescue h2:focus').count()==1
+    def leave(esc):
+        if esc:page.keyboard.press('Escape')
+        else:click('#rescue .between [data-help=close]')
+        page.locator('#rescue').wait_for(state='hidden')
+        page.locator('[data-rescue]:focus').wait_for()
+        assert snapshot()==before
+    def help_button(action):click(f'#rescue [data-help="{action}"]')
+    for path in ['rank','grade/2','learn/2/10']:
+        page.locator(f'[data-go="{path}"]').first.click()
+    click('[data-step="1"]')
+    click('.lesson details summary')
+    assert page.locator('.lesson details [data-rescue]').is_visible()
+    before=snapshot()
+    enter()
+    photo('menu')
+    cases=[
+        ('針が通らない',['かぎ針を そっと持ち上げて、輪を大きくしよう。','輪を針の太いところに合わせよう。']),
+        ('糸が引っかかる',['少し下','ゆっくり引き抜こう']),
+        ('Vが見つからない',['机に置こう','面を上に']),
+        ('何目か分からない',['むすび目と針の輪','5目ごと']),
+        ('あみすぎた',['針を抜こう','1目ほどこう','針をもどそう']),
+        ('針が外れた',['残っている輪','ねじれていないか']),
+        ('くさりがねじれた',['机に置こう','Vの向き'])]
+    for i,(name,steps) in enumerate(cases):
+        help_button(i)
+        plain=audit(name)
+        assert '目あての数まで' not in plain
+        assert page.locator('#rescue li').count()==len(steps)
+        for j,step in enumerate(steps):
+            assert step in page.locator('#rescue li').nth(j).evaluate("e=>{const c=e.cloneNode(true);c.querySelectorAll('rt').forEach(n=>n.remove());return c.textContent}")
+        if i==4:assert '「−」を1回' in plain
+        help_button('menu')
+    leave(True)
+    def check_undo(has_goal,esc=True,photo_undo=False):
+        nonlocal before
+        assert page.locator('.counter-goal').is_visible()==has_goal
+        before=snapshot()
+        enter()
+        help_button(4)
+        plain=audit('あみすぎた')
+        assert '「−」を1回' in plain
+        assert ('ほどくのは 目あての数まで' in plain)==has_goal
+        assert page.locator('#rescue .stop-at').is_visible()==has_goal
+        if photo_undo:photo('undo')
+        leave(esc)
+    for i in range(3):
+        click('nav [data-go=home]')
+        click(f'[data-go="work/{i}"]')
+        # Keep a valid in-progress Phase 3-A snapshot alongside the project draft.
+        page.evaluate("""i=>sessionStorage.setItem('amimono-tension',JSON.stringify({
+          origin:'work/'+i,answers:[true,60,true,0,true],draft:['７','５'],exit:false}))""",i)
+        page.locator('[name=sampleCm]').fill('６')
+        check_undo(False,esc=i!=1)
+        if i!=1:page.locator('[name=sizeCm]').fill('16')
+        click('.length-plan [type=submit]')
+        page.locator('[name=guess]').fill('３')
+        assert page.evaluate("i=>!!sessionStorage.getItem('amimono-length-'+i)",i)
+        check_undo(False)
+        click('.length-plan [type=submit]')
+        row=[30,50,60][i]
+        click(f'[data-stitches="{row}"] button')
+        check_undo(False)
+        click('[data-length=reveal]')
+        check_undo(True,esc=i!=1,photo_undo=i==0)
+    enter()
+    kinds=set()
+    for turn in range(3):
+        help_button('play')
+        audit('どこがちがう？')
+        tiles=page.locator('#rescue .v-picks button')
+        items=tiles.evaluate_all("""els=>els.map(e=>[e.offsetWidth,e.offsetHeight,
+          getComputedStyle(e).color,getComputedStyle(e).backgroundColor,
+          e.querySelector('svg').getBoundingClientRect().width,e.getAttribute('aria-label')])""")
+        assert len(items)==10 and all(w>=44 and h>=44 for w,h,*_ in items)
+        assert len({(t[2],t[3]) for t in items})==1
+        sizes=[t[4] for t in items]
+        common=max(sizes,key=sizes.count)
+        assert sizes.count(common) in (9,10)
+        answer=next((i for i,x in enumerate(sizes,1) if x!=common),0)
+        kind=('小さい' if sizes[answer-1]<common else '大きい') if answer else '同じ'
+        kinds.add(kind)
+        for i,t in enumerate(items,1):
+            label=kind if i==answer else 'ふつう'
+            assert t[5]==f'{i}こ目のV、{label}'
+        if kind=='小さい':photo('puzzle')
+        click(f'[data-pick="{0 if answer else 1}"]')
+        audit('もういちど 見てみよう')
+        assert not page.locator('#rescue .found').count()
+        if kind=='大きい':help_button('reveal')
+        else:click(f'[data-pick="{answer}"]')
+        result=audit('手もとのくさりも 見てみよう')
+        assert {'小さい':'少しゆるめよう','大きい':'ぴんとしよう','同じ':'その力で'}[kind] in result
+        assert page.locator('#rescue .found').get_attribute('data-pick')==str(answer)
+        if kind=='大きい':photo('answer')
+    assert kinds=={'小さい','大きい','同じ'}
+    leave(True)
+    assert not errors,errors
+    context.close()
+    print('PASS Phase 3-B lesson, three projects, seven fixes, three puzzles and storage',width)
+
+
 with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_playwright() as pw:
     url = f'http://127.0.0.1:{server.server_port}/'
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -945,6 +1089,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0), Handler) as server, sync_p
         check_readings(browser,width)
         project_length(browser,width)
         tension(browser,width)
+        rescue(browser,width)
     tension(browser,390,True)
     tension(browser,768,True)
     session_fallback(browser)

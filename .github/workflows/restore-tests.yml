@@ -8,6 +8,7 @@ on:
       - 'core.js'
       - 'length.js'
       - 'tension.js'
+      - 'rescue.js'
       - 'index.html'
       - 'style.css'
       - 'tests/**'

@@ -1,3 +1,4 @@
+import {installRescue,rescueEntry} from './rescue.js'
 import {installPractice} from './tension.js'
 import {measurement, prediction, targetLength, stitchGoal, formatLength, tensTable, bounds, invalidMeasure, goalReason} from './length.js'
 import {parse,distinctBackups,KEY as engineKey,backupText,readBackup,StorageEngine,profile,fresh,rankData,days,best,today,addRecord,makeRecord,SK,RANK,ordered,longest} from './core.js'
@@ -132,7 +133,7 @@ function learn(i,n){
  <div class="lesson-records">${lessonSave(i,n)}</div>
  <a class="outline lesson-video" href="https://www.youtube.com/watch?v=${videos[i][1]}" target="_blank" rel="noopener noreferrer">${ic('video')} <span>${childText("動画を見る")}<small> ${videos[i][2]}</small></span> ${ic('link')}</a>
  ${external}
- <details><summary>こまったとき</summary><p>${childText(hints[i])}</p></details>
+ <details><summary>こまったとき</summary><p>${childText(hints[i])}</p>${i===2?rescueEntry('lesson'):''}</details>
  <small class="safety">${childText(safety)}</small>
  ${i===2?'<div class="center"><button data-act="zero" class="ghost">目の数を0にもどす</button></div>':''}</section>`
 }
@@ -363,6 +364,7 @@ function work(i){
  <h3 style="margin-top:20px">${childText("② くさり編みを続けよう")}</h3><p>${childText(len)}</p>${video(2)}${counter(i,planFor(i).goal)}
  <form class="length-plan" aria-label="長さと目の数" autocomplete="off">${lengthView(i,saved(i))}</form>
  ${practiceEntry("work/"+i)}
+ ${rescueEntry("work")}
  <p class="fit-tip${i===0?" book-tip":""}">${childText(fit)}</p>
  <h3>${childText("③ 仕上げよう")}</h3>${list([...finishSteps,...workSteps[i]])}${video(4)}${external}
  ${saveBtn('作品ができた！')}<div class="center"><button class="ghost" data-act="zero">カウンターを0にもどす</button></div></section>`
@@ -571,3 +573,4 @@ document.addEventListener('click',async e=>{
 render()
 
 installPractice({readings:childText,fields:lengthFields,returnTo:go})
+installRescue(main,childText)
